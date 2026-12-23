@@ -28,7 +28,9 @@ Type their name, pick that photo and keep their smile near the centre. Preview i
 
 If the two of you have a song, find the line they’d recognise in a heartbeat. The clip starts when the portrait appears. Save the full sequence or just the portrait, with or without the name. Keep the tab active while it records. The browser chooses MP4 or WebM. The WebCodecs path renders 1080 × 1920 at 30 frames per second. Devices using live recording depend on browser and hardware performance.
 
-**Make it move.** Choose Colour or Black & White, then Simple 3D or Animated. Animated keeps the face together while a breeze moves the outermost letters. For a front-facing photo, switch on the optional blink and align the circles over the pupils. Leave it off for a profile, glasses or closed eyes. Both effects use local image estimates and work without a song.
+**Make it move.** Choose Colour or Black & White, then Simple 3D or Animated. Use **Keep the whole photo in frame** for group pictures. The camera moves the whole portrait together, with light drifting outside the frame. **Preview movement** shows the lettering before you create a gift.
+
+For one face with both eyes clearly visible, you can add a blink. Place the rings on the pupils and preview the result. Leave it off for groups, glasses, profiles or closed eyes. Each new upload starts with blinking off.
 
 **Pick a soundtrack.** Try Shaam, Purani Yaadein or Nachde, or load a song of your own. Drag the waveform to hear a different passage. For silence, leave the music empty and turn off the opening chimes.
 

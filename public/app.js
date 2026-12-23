@@ -100,7 +100,7 @@ function title(s, y, alpha) {
 }
 let noName=false,opening=8
 let style={mono:false,motion:false,eyes:[[.34,.43],[.66,.43]],chimes:true}
-let draft, atlas, lids=[], wisps=[], musicEnergy=[], beats=[]
+let draft, atlas, lids=[], musicEnergy=[], beats=[]
 function measureMusic(){
  musicEnergy=[];beats=[]
  if(!buffer)return
@@ -119,29 +119,45 @@ function measureMusic(){
 }
 // The settled face stays on a single plane between the two letter transitions.
 function finale(t){
+ paintPortrait(t,g,W,H,style,atlas,grid,lids,false)
+}
+function paintPortrait(t,g,W,H,style,atlas,grid,lids,preview){
+ const D=Math.min(W,H)
  const leave=ease((t-12.35)/2.46)
  const scatter=1-ease(t/2.15)+leave
  const push=style.motion ? .048 : .026
- const size=Math.min(W*.90/96,H*.71/120)*(1+push*ease((t-1.5)/10))
+ const size=Math.min(W*.90/96,H*(preview ? .9 : .71)/120)*(1+push*ease((t-1.5)/10))
  const amp=musicEnergy[Math.floor(t*30)]||0
  const beat=(beats.length?beats:[2.7,6.8,10.6])
  const blink=style.motion&&style.blink?Math.max(...beat.map(b=>
    ease((t-b+.125)/.125)*(1-ease((t-b-.024)/.196)))):0
  g.save()
- g.translate(W*.5+size*.42*Math.sin(t*.38),H*.435+size*.26*Math.cos(t*.72))
+ g.translate(W*.5+size*.42*Math.sin(t*.38),H*(preview ? .5 : .435)+size*.26*Math.cos(t*.72))
+ if(style.motion){
+   const arc=Math.sin(t*.68)*ease(t/2.5)*ease((15-t)/2.7)
+   g.translate(size*arc*.88,-size*arc*.43)
+   g.rotate(.008*arc)
+ }
  g.scale(size,size)
  g.imageSmoothingEnabled=true
  g.imageSmoothingQuality='medium'
  if(scatter===0){
-   // Keep the entire face on a single plane. Only bend the outer strips.
-   if(!style.motion)g.drawImage(atlas,-48,-60,96,120)
-   else {
-     const wind=(.85+.22*amp)*Math.sin(t*1.38)*ease((t-2.15)/.7)*ease((12.35-t)/.7)
-     for(const [left,width,weight] of wisps){
-       const displacement=weight*(wind+.38*Math.sin(t*2+left*.06))
-       const stretch=weight>0?.17:0
-       g.drawImage(atlas,left*12,0,width*12,1800,left*.8-48+displacement,-60,width*.8+.018+stretch,120)
+   // The picture moves as one rigid plane, even for groups and off-centre faces.
+   g.drawImage(atlas,-48,-60,96,120)
+   if(style.motion){
+     g.save()
+     g.globalAlpha=.64*ease((t-2.15)/.65)*ease((12.35-t)/.65)
+     for(let i=0;i<44;i++){
+       const phase=(t*.085+i*.618)%1
+       const side=i%2?1:-1
+       const x=side*(49.6+1.25*Math.sin(phase*8+i))
+       const y=60-120*phase
+       g.fillStyle=i%3?'#ffccdd':'#fff3d9'
+       g.beginPath()
+       g.arc(x,y,(.08+.13*amp+.12*Math.sin(phase*pi)),0,2*pi)
+       g.fill()
      }
+     g.restore()
    }
    if(blink>.001){
      for(const lid of lids){
@@ -176,11 +192,11 @@ function finale(t){
    }
  }
  g.restore()
- if(!noName)title(person,.912-.4*leave,ease(t/1.6))
+ if(!preview&&!noName)title(person,.912-.4*leave,ease(t/1.6))
 }
 function draw(now){
  requestAnimationFrame(draw)
- if(encoding)return
+ if(encoding||demoModel)return
  const mono=style.mono && (start!==null||!$('bar').hidden)
  renderScene(now)
  if(mono)greyscale()
@@ -626,7 +642,19 @@ const copy=async()=>{try{await navigator.clipboard.writeText(link);msg(instant?'
 $('copy').onclick=$('send').onclick=copy
 $('share').onclick=()=>navigator.share?navigator.share({title:'A little secret',url:link}).catch(()=>{}):copy()
 const read=async src=>{let im=new Image;im.src=src;await im.decode();return im}
+function plausibleEyes(eyes){
+ const [[x,y],[u,v]]=eyes
+ const dx=(u-x)*96,dy=(v-y)*120
+ const span=Math.hypot(dx,dy)
+ return dx>=14 && span<=44 && Math.abs(dy)<dx*.58 &&
+   Math.min(x,1-u)*96>span*.29 && Math.min(y,v,1-y,1-v)*120>span*.27
+}
 async function prepare(){
+ const next=await buildPortrait(photo,person,style)
+ atlas?.close?.()
+ atlas=next.atlas;grid=next.grid;lids=next.lids
+}
+async function buildPortrait(photo,person,style){
  const im=await read(photo), c=surface(288,360),p=c.getContext('2d')
  p.drawImage(im,0,0,288,360)
  const d=p.getImageData(0,0,288,360).data
@@ -635,8 +663,7 @@ async function prepare(){
  const [[ax,ay],[bx,by]]=style.eyes
  const span=Math.hypot((bx-ax)*96,(by-ay)*120)
  const angle=Math.atan2((by-ay)*120,(bx-ax)*96)
- atlas?.close?.()
- grid=[];wisps=[];lids=[]
+ const grid=[],lids=[]
  const sheet=surface(1440,1800),a=sheet.getContext('2d')
  a.font='bold 13px monospace';a.textAlign='center';a.textBaseline='middle'
  const colour=(j,boost=1.19)=>{
@@ -659,15 +686,8 @@ async function prepare(){
    }
    if(y%50===49)await new Promise(resolve=>setTimeout(resolve,0))
  }
- const left=Math.floor(Math.max(0,Math.min(.19,ax-.22))*120)
- const right=Math.ceil(Math.min(1,Math.max(.81,bx+.22))*120)
- for(let x=0;x<120;){
-   const width=x===left?right-left:1
-   const weight=x<left?ease((left-x)/left):x>=right?ease((x-right)/(120-right)):0
-   wisps.push([x,width,weight]);x+=width
- }
- atlas=typeof createImageBitmap==='function'?await createImageBitmap(sheet):await read(sheet.toDataURL())
- if(style.motion&&style.blink&&span>9&&span<57){
+ const atlas=typeof createImageBitmap==='function'?await createImageBitmap(sheet):await read(sheet.toDataURL())
+ if(style.motion&&style.blink&&plausibleEyes(style.eyes)){
    for(const [ex,ey] of style.eyes){
      const cols=2*Math.max(4,Math.round(span*.15625)),rows=cols/2
      const patch=surface(cols*12,rows*12),q=patch.getContext('2d')
@@ -695,17 +715,43 @@ async function prepare(){
      lids.push({x:ex*96-48,y:ey*120-60,span,angle,patch})
    }
  }
+ return {atlas,grid,lids}
 }
+let original,uploadVersion=0
+function framePhoto(){
+ const c=surface(288,360),p=c.getContext('2d')
+ const fit=$('fitPhoto').checked
+ const scale=(fit?Math.min:Math.max)(288/original.width,360/original.height)
+ const w=original.width*scale,h=original.height*scale
+ p.fillStyle='#100c20';p.fillRect(0,0,288,360)
+ p.drawImage(original,(288-w)/2,(360-h)/2,w,h)
+ for(const quality of [.92,.78,.65,.5]){
+   photo=c.toDataURL('image/jpeg',quality)
+   if(photo.length<=132000)break
+ }
+ $('thumb').src=photo
+ $('links').hidden=true
+ $('blink').checked=false
+ style.blink=false
+}
+$('fitPhoto').onchange=()=>{if(original)framePhoto()}
 $('name').oninput=$('file').oninput=()=>{$('links').hidden=true}
 $('file').onchange=async e=>{
- $('thumb').removeAttribute('src');$('pick').textContent='Choose a portrait';photo=null;let file=e.target.files[0];if(!file)return
- let url=URL.createObjectURL(file)
- try{let im=await read(url),c=document.createElement('canvas');c.width=288;c.height=360;let s=Math.min(im.width/96,im.height/120)
- c.getContext('2d').drawImage(im,(im.width-s*96)/2,(im.height-s*120)/2,s*96,s*120,0,0,288,360)
- $('thumb').src=c.toDataURL('image/jpeg',.92)
- photo=$('thumb').src
- if(photo.length>132000)photo=c.toDataURL('image/jpeg',.78)
- ;$('pick').textContent='Cute pick! Try another?'
+ const version=++uploadVersion
+ original=null;$('fitRow').hidden=true
+ $('thumb').removeAttribute('src');$('pick').textContent='Choose a portrait';photo=null
+ const file=e.target.files[0];if(!file)return
+ const url=URL.createObjectURL(file)
+ try{
+   const im=await read(url)
+   if(version!==uploadVersion)return
+   const scale=Math.min(1,1600/Math.max(im.width,im.height))
+   original=surface(Math.max(1,Math.round(im.width*scale)),Math.max(1,Math.round(im.height*scale)))
+   original.getContext('2d').drawImage(im,0,0,original.width,original.height)
+   $('fitPhoto').checked=im.width/im.height>1.03||im.width/im.height<.62
+   $('fitRow').hidden=false
+   framePhoto()
+   $('pick').textContent='Cute pick! Try another?'
  }catch{msg('Choose a readable JPEG, PNG or WebP')}finally{URL.revokeObjectURL(url)}
 }
 function locateEyes(){
@@ -731,13 +777,65 @@ function locateEyes(){
  }
  return pair
 }
+let demoVersion=0,demoFrame,demoModel
+function endDemo(){
+ demoVersion++
+ cancelAnimationFrame(demoFrame)
+ demoModel?.atlas.close?.()
+ demoModel=null
+ $('motionSample').hidden=true
+ $('tryMotion').textContent='Preview movement'
+ $('tryMotion').disabled=false
+}
+function selectedLook(){
+ const eyes=draft.eyes.map(pair=>pair.slice()).sort((a,b)=>a[0]-b[0])
+ return {...draft,eyes,blink:draft.motion&&$('blink').checked&&plausibleEyes(eyes)}
+}
+$('styleBox').onclose=endDemo
+$('tryMotion').onclick=async()=>{
+ if(demoModel){showOptions();return}
+ const version=++demoVersion
+ const look=selectedLook()
+ $('tryMotion').disabled=true
+ $('tryMotion').textContent='Drawing the letters…'
+ try{
+   const model=await buildPortrait(photo,$('name').value.trim(),look)
+   if(version!==demoVersion){model.atlas.close?.();return}
+   demoModel=model
+   measureMusic()
+   const canvas=$('motionSample'),p=canvas.getContext('2d')
+   canvas.hidden=false
+   $('eyeA').hidden=$('eyeB').hidden=true
+   $('tryMotion').disabled=false
+   $('tryMotion').textContent='Back to photo'
+   $('guide').textContent=look.blink?'Watch the eyes. If they look off, move the rings or turn blinking off.':'Your expression stays still while the camera moves.'
+   const began=performance.now()
+   function tick(now){
+     if(version!==demoVersion)return
+     const elapsed=(now-began)/1000
+     p.fillStyle='#0e0a1b';p.fillRect(0,0,canvas.width,canvas.height)
+     paintPortrait(2.16+elapsed%10,p,canvas.width,canvas.height,look,model.atlas,model.grid,model.lids,true)
+     if(look.blink&&elapsed>1.15)$('finish').disabled=false
+     demoFrame=requestAnimationFrame(tick)
+   }
+   demoFrame=requestAnimationFrame(tick)
+ }catch{
+   if(version===demoVersion){endDemo();$('guide').textContent='Preview unavailable. Try again or turn off blinking.'}
+ }
+}
 function showOptions(){
+ endDemo()
  for(const [id,value] of Object.entries({colour:!draft.mono,mono:draft.mono,still:!draft.motion,motion:draft.motion})){
    $(id).setAttribute('aria-pressed',String(value))
  }
  $('sample').style.filter=draft.mono?'grayscale(1)':'none'
  $('blinkChoice').hidden=!draft.motion
- $('guide').textContent=draft.motion?($('blink').checked?'Place each ring on a pupil. Leave blinking off for glasses, profiles or closed eyes.':'A gentle breeze at the edges keeps their expression intact.'):'A slow camera move over a portrait made of tiny letters.'
+ $('guide').textContent=draft.motion?'Soft lights drift around the portrait. Every face moves together.':'A slow camera move over a portrait made of tiny letters.'
+ const requested=draft.motion&&$('blink').checked
+ $('finish').disabled=requested
+ $('tryMotion').disabled=requested&&!selectedLook().blink
+ if($('tryMotion').disabled)$('guide').textContent='Move the rings onto two clear, open eyes or turn blinking off.'
+ else if(requested)$('guide').textContent='Place both rings on the pupils, then preview the blink. Skip it for groups, glasses or profiles.'
  ;['eyeA','eyeB'].forEach((id,i)=>{
    $(id).hidden=!draft.motion||!$('blink').checked
    $(id).style.left=draft.eyes[i][0]*100+'%'
@@ -780,17 +878,20 @@ $('builder').onsubmit=async e=>{
  stopClip();quiet()
  await $('thumb').decode()
  draft=structuredClone(style)
- if($('sample').src!==$('thumb').src)draft.eyes=locateEyes()
+ if($('sample').src!==$('thumb').src){draft.eyes=locateEyes();draft.blink=false}
  $('sample').src=$('thumb').src
  $('sparkle').checked=style.chimes
- $('blink').checked=!!style.blink
+ $('blink').checked=!!draft.blink
  showOptions()
  $('styleBox').showModal()
 }
 $('finish').onclick=async()=>{
+ if($('finish').disabled||$('styleBox').inert)return
+ $('styleBox').inert=true
  $('finish').disabled=true;$('finish').textContent='Preparing your gift…'
  person=$('name').value.trim()
- style={...draft,blink:$('blink').checked,chimes:$('sparkle').checked,track:$('songs').value,offset:+seek.value}
+ endDemo()
+ style={...selectedLook(),chimes:$('sparkle').checked,track:$('songs').value,offset:+seek.value}
  personalClip=$('audio').files?.length&&buffer?{audio:buffer,offset:+seek.value}:null
  style.eyes.sort((a,b)=>a[0]-b[0])
  try{
@@ -801,7 +902,7 @@ $('finish').onclick=async()=>{
    $('links').hidden=false
    $('links').scrollIntoView({behavior:'smooth',block:'center'})
  }catch{msg('Open in a secure browser and try again.')}
- finally{$('styleBox').close();$('finish').disabled=false;$('finish').textContent='Create my gift'}
+ finally{$('styleBox').inert=false;$('styleBox').close();$('finish').disabled=false;$('finish').textContent='Create my gift'}
 }
 $('preview').onclick=()=>{
  openGate()

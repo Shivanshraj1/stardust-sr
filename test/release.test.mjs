@@ -123,3 +123,23 @@ test('personal audio keeps the chosen range in full and portrait downloads', asy
     assert.equal(stops.at(-1),opening+15)
   }
 })
+
+test('reject overlapping, steeply tilted, cropped or widely separated eye positions',()=>{
+  const valid=new Function(script.slice(script.indexOf('function plausibleEyes'),script.indexOf('async function prepare'))+';return plausibleEyes')()
+  assert.ok(valid([[.32,.41],[.61,.44]]))
+  for(const pair of [[[.4,.45],[.43,.46]],[[.28,.2],[.5,.55]],[[.03,.4],[.33,.4]],[[.2,.4],[.8,.4]]]){
+    assert.equal(valid(pair),false)
+  }
+})
+
+test('motion leaves the entire settled portrait on a single plane',()=>{
+  const source=script.slice(script.indexOf('function paintPortrait'),script.indexOf('function draw(now)'))
+  const paint=new Function('ease','musicEnergy','beats','pi','noName',source+';return paintPortrait')(
+    n=>Math.max(0,Math.min(1,n)),[],[],Math.PI,true)
+  for(const preview of [true,false])for(const motion of [true,false])for(const time of [2.7,6.8,10.6]){
+    const calls=[]
+    const g=new Proxy({drawImage(...args){calls.push(args)}},{get:(o,k)=>o[k]??(()=>{})})
+    paint(time,g,390,844,{motion,blink:false},'portrait',[],[],preview)
+    assert.deepEqual(calls,[['portrait',-48,-60,96,120]])
+  }
+})

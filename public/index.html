@@ -138,6 +138,9 @@ dialog button.secondary{border:0;background:none;color:#efc1dc}
 #linkInfo{width:100%;color:#ffd1e4;font-size:14px}
 #styleBox .exportChoice{margin:10px auto}
 #styleBox .note{font-size:13px}
+#motionSample{position:absolute;inset:0;width:100%;height:100%;z-index:1;border-radius:15px}
+#tryMotion{color:#ffd6ea;margin:10px auto 0;min-height:42px}
+#fitRow{font-size:13px;margin:6px auto}
 </style>
 <canvas></canvas><div id="curtain" aria-hidden="true"><svg viewBox="0 0 156 103"><path pathLength="1" d="M78 3 Q80 46 116 51 Q80 55 78 97 Q75 55 40 51 Q75 46 78 3Z"/><ellipse pathLength="1" cx="78" cy="52" rx="74" ry="16" transform="rotate(-23 78 52)"/><path pathLength="1" d="M39 13v16m-8-8h16M123 65v22m-11-11h22"/></svg><strong>Stardust</strong><small>by SR</small></div>
 <header><a href="https://github.com/Shivanshraj1" target="_blank" rel="noopener noreferrer" aria-label="Visit SR on GitHub" title="Shivansh Rajput on GitHub">SR<span>↗</span></a></header>
@@ -147,6 +150,7 @@ dialog button.secondary{border:0;background:none;color:#efc1dc}
 <form id="builder">
 <label>Your special one’s name<input id="name" required maxlength="30" placeholder="Their name" autocomplete="off"></label>
 <label class="upload"><img id="thumb" alt=""><span id="pick">＋　Pick that pic you keep coming back to</span><span class="note" style="margin:0">Keep their smile front and centre.</span><input type="file" id="file" accept="image/*"></label>
+<label class="exportChoice" id="fitRow" hidden><input type="checkbox" id="fitPhoto">Keep the whole photo in frame</label>
 <details id="tracks"><summary><b>Add your song <i>· Optional</i></b><span>Some people deserve their own soundtrack.</span></summary>
 <label>Pick an original instrumental
 <select id="songs"><option value="">No track selected</option>
@@ -212,8 +216,8 @@ dialog button.secondary{border:0;background:none;color:#efc1dc}
 <h2 id="chooseStyle">How should it feel?</h2>
 <div class="pair"><button id="colour" aria-pressed="true">Colour</button><button id="mono" aria-pressed="false">Black &amp; white</button></div>
 <div class="pair"><button id="still" aria-pressed="true">Simple 3D</button><button id="motion" aria-pressed="false">Animated</button></div>
-<div id="align"><img id="sample" alt="Your portrait crop" draggable="false"><button id="eyeA" aria-label="First eye position" hidden></button><button id="eyeB" aria-label="Second eye position" hidden></button></div>
-<label class="exportChoice" id="blinkChoice" hidden><input id="blink" type="checkbox">Add a gentle blink</label><p id="guide"></p>
+<div id="align"><img id="sample" alt="Your portrait crop" draggable="false"><canvas hidden id="motionSample" width="480" height="600" aria-label="Animated letter portrait preview"></canvas><button id="eyeA" aria-label="First eye position" hidden></button><button id="eyeB" aria-label="Second eye position" hidden></button></div>
+<label class="exportChoice" id="blinkChoice" hidden><input id="blink" type="checkbox">Add a gentle blink</label><button id="tryMotion" class="secondary">Preview movement</button><p id="guide" aria-live="polite"></p>
 <label class="exportChoice"><input type="checkbox" id="sparkle" checked>Soft chimes for the opening</label>
 <label class="exportChoice"><input id="locked" type="checkbox">Require a secret code</label>
 <p class="note">Creating a link stores the encrypted portrait and settings. Leave the code off to unwrap automatically.</p>
