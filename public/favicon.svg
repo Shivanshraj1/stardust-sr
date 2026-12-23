@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Stardust</title>
+  <defs>
+    <radialGradient id="sky"><stop stop-color="#792c82"/><stop offset="1" stop-color="#180d31"/></radialGradient>
+    <linearGradient id="light" x2=".28" y2="1"><stop stop-color="#fff2a9"/><stop offset=".47" stop-color="#fffbf4"/><stop offset="1" stop-color="#ff89bf"/></linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#sky)"/>
+  <ellipse cx="32" cy="33" rx="29" ry="9" transform="rotate(-29 32 33)" fill="none" stroke="#ff99cf" stroke-width="3"/>
+  <path fill="url(#light)" d="M31 5Q34 28 53 31Q34 34 31 59Q28 34 10 31Q28 28 31 5"/>
+  <circle cx="46" cy="12" r="3.3" fill="#ffda9b"/>
+</svg>

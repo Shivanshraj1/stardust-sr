@@ -1,0 +1,142 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover"><title>Stardust · SR</title>
+<meta name="theme-color" content="#180d31">
+<meta name="description" content="Turn a name and a favourite photo into a portrait made of letters. Send a secret link or save the film.">
+<link rel="icon" href="favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="star-32.png">
+<link rel="icon" type="image/svg+xml" sizes="any" href="favicon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#070414;color:#fff4f3;font:15px system-ui;min-height:100svh;display:grid;place-items:center}canvas{position:fixed;inset:0;width:100%;height:100%;z-index:-1}header{position:fixed;top:22px;left:6vw;font:italic 21px Georgia;color:#ffccdf}main{width:min(90%,418px);margin:78px auto 42px;text-align:center}h1{font:normal clamp(34px,5vw,48px)/1.05 Georgia;margin:10px 0 18px;letter-spacing:-1.6px}em{color:#ffb1cd}small{font:11px system-ui;letter-spacing:3px;color:#f5bad3}p{line-height:1.55;color:#c8bed7;font-size:14px}input,button,.upload,a{font:inherit;color:inherit;border:1px solid #ffffff35;background:#21172acc;border-radius:16px;padding:15px 18px;text-decoration:none}input{width:100%;margin:8px auto 14px;display:block;font-size:16px}button,a,.upload{cursor:pointer}button:hover,a:hover,.upload:hover{border-color:pink}button:disabled{opacity:.65}button.primary{width:100%;background:linear-gradient(105deg,#ffcad4,#f9aecf 55%,#d4b7fa);color:#2b101e;font-weight:650;border:none;box-shadow:0 8px 36px #ff86b628}.upload{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;border-style:dashed;min-height:80px;margin-bottom:15px}.upload input{position:absolute;inset:0;margin:0;height:100%;opacity:0;cursor:pointer}label{display:block;text-align:left;font-size:14px}#thumb{max-width:54px;max-height:66px;border-radius:7px}.note{font-size:12px}#bow{display:block;margin:auto;width:min(210px,48vw);overflow:visible;filter:drop-shadow(0 8px 16px #ff659344)}#bow g{transform-origin:center;transition:transform 1.22s cubic-bezier(.35,0,.4,1),opacity 1.3s}.open #left{transform:translate(-65vw,25vh) rotate(-80deg) scaleY(.3);opacity:0}.open #right{transform:translate(65vw,25vh) rotate(80deg) scaleY(.3);opacity:0}.open form,.open #knot,.open h1,.open p,.open small{opacity:0;transition:.45s}.bar{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:7px;flex-wrap:wrap;width:100%;padding:0 8px}.bar>*{padding:11px 13px;font-size:13px;border-radius:24px}#status{position:fixed;top:14px;right:18px;max-width:72%;background:#170e29;border-radius:14px;padding:10px;font-size:13px}#status:empty,[hidden]{display:none!important}#links{display:flex;gap:9px;justify-content:center;flex-wrap:wrap;margin-top:12px}#secret{text-align:center}#error{color:#ffb9b9}#gate{margin-bottom:80px}
+body{background:none;overflow-x:hidden;font-family:system-ui;color:#fff6ef}
+canvas{z-index:-1}html{background:#070813}
+header{z-index:5;left:4vw;top:24px;pointer-events:none;font-size:19px;color:#ffdbca;animation:glint 4s ease-in-out infinite}
+@keyframes glint{50%{text-shadow:0 0 14px #ff9abd,0 0 25px #f089ff;transform:translateY(-2px)}}
+#make{width:min(90%,1120px);display:grid;grid-template-columns:1fr min(43%,440px);gap:8%;align-items:center;text-align:left;margin:80px auto}
+#intro{text-align:center;align-self:stretch;display:flex;flex-direction:column;justify-content:space-between;padding:4% 0}
+h1{font-size:clamp(44px,5.3vw,76px);line-height:1.04;letter-spacing:-.045em;margin:16px 0}
+#gate h1{font-size:46px}#gate{background:linear-gradient(#0e0b1c66,#0d0a1cee 50%);padding:26px;border-radius:30px;backdrop-filter:blur(9px)}
+#gate.open{background:none;backdrop-filter:none}
+#panel{padding:clamp(20px,3vw,32px);border:1px solid #ecd9ff2d;border-radius:28px;background:linear-gradient(140deg,#30233fd9,#100e21ee);box-shadow:0 32px 90px #0006;backdrop-filter:blur(18px);animation:rise .9s both}
+@keyframes rise{from{opacity:0;transform:translateY(20px)}}
+h2{font:normal 29px Georgia;margin:0 0 23px}
+input,.upload{background:#09091988;border-color:#ffffff26;transition:.3s}input:focus,.upload:focus-within{outline:1px solid #f6b6cd;box-shadow:0 0 24px #ff74ac22}
+.upload{min-height:105px;background:linear-gradient(115deg,#ff93b611,#b381ff0d);border-color:#ffcbdb66;flex-direction:column;gap:5px}
+.upload:hover{transform:translateY(-2px)}#audio{font-size:13px}input::file-selector-button{background:#47324e;color:#ffe3ef;border:none;border-radius:8px;padding:7px;margin-right:10px}
+summary{cursor:pointer;font-size:14px;padding:4px 0 19px;color:#dfcce7}
+#links{justify-content:start}#links button{font-size:13px;padding:12px}
+#code{font:23px monospace;color:#ffcfce;letter-spacing:3px}button{transition:transform .3s}button:hover{transform:translateY(-2px)}
+.note{margin:14px 0 0;color:#c7bace}
+#intro p{margin:0 auto;max-width:340px}
+#status{z-index:8}
+@media(max-width:790px){
+#make{display:block;width:min(92%,465px);margin:60px auto 28px}#intro{height:310px;padding:0 0 20px}#intro p{font-size:13px}h1{font-size:42px}header{top:15px}#panel{padding:21px}h2{font-size:25px;margin-bottom:17px}
+}
+html{color-scheme:dark}body{display:flex;align-items:center;justify-content:center;min-height:100dvh}body>*{min-width:0}
+#curtain{position:fixed;z-index:20;inset:0;background:radial-gradient(ellipse at center,#442240,#170f2a 48%,#070713);display:grid;place-content:center;text-align:center;animation:lift 1.1s cubic-bezier(.76,0,.24,1) 1.42s both;pointer-events:none}
+#curtain svg{margin:auto;width:clamp(100px,18vmin,165px);fill:none;stroke:#ffc7ad;stroke-width:1.25;stroke-dasharray:1;animation:trace 1.4s both;filter:drop-shadow(0 0 12px #ff98ca)}
+#curtain strong{display:block;font:italic clamp(49px,10vmin,105px) Georgia;letter-spacing:-.06em;animation:reveal 1s both}
+#curtain small{display:block;animation:reveal 1s .22s both;text-transform:uppercase;letter-spacing:5px}
+@keyframes trace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes reveal{from{transform:translateY(23px);opacity:0}to{transform:none;opacity:1}}
+@keyframes lift{to{transform:translateY(-105%);border-radius:0 0 50% 50%/0 0 18vh 18vh;visibility:hidden}}
+header{top:max(12px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));pointer-events:auto;animation:none}
+header a{display:inline-flex;gap:6px;align-items:center;justify-content:center;height:44px;min-width:58px;padding:0 12px;border-radius:30px;background:#1b142aba;color:#ffdecd;box-shadow:inset 0 1px 5px #ffdbff19;transition:.32s;animation:pop 6s 2.45s infinite}
+header a span{font:14px system-ui;transition:.28s;color:#ffafce}
+header a:is(:hover,:focus-visible,:active){background:#492844;transform:scale(1.13) translateY(-2px);border-color:#ffb4ce;box-shadow:0 0 28px #f08cff50;animation:none}
+header a:hover span{transform:translate(2px,-3px)}
+@keyframes pop{0%,16%,100%{scale:1}6%{scale:1.15;box-shadow:0 0 20px #ffadd954}10%{scale:1.02}13%{scale:1.07}}
+#ambient{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));padding:11px 16px;min-height:44px;font-size:13px;border-radius:40px;z-index:6;backdrop-filter:blur(10px)}
+#ambient[aria-pressed=true]{background:#ffd2d8;color:#361839}
+#make{width:min(92%,1280px);grid-template-columns:minmax(0,1fr) minmax(340px,440px);gap:5vw;margin:84px auto 36px}
+#panel,#intro,details,form,input,#options{min-width:0;max-width:100%}
+#intro{position:sticky;top:max(75px,calc(50dvh - 280px));align-self:start;height:clamp(500px,65dvh,690px);padding:0;perspective:1000px}
+#intro h1{font-size:clamp(43px,5.4vw,83px);line-height:1.04}
+#typed{display:block;min-height:1.2em;font-size:.81em}
+#typed:after{content:'';display:inline-block;width:2px;height:.72em;background:#ffc7d6;animation:blink .9s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+#tagline{min-height:3em;transition:opacity .38s;color:#e5cfed}
+#panel{animation-delay:1.8s;transform-style:preserve-3d}
+#panel:focus-within{border-color:#ffb7cf50}
+.upload{overflow:hidden}.upload #thumb[src]{max-width:78px;max-height:85px}
+#code{display:block;overflow-wrap:anywhere;font-size:17px;letter-spacing:1.6px;margin-top:8px}
+#options{background:#110d21;padding:14px;border-radius:16px;margin-bottom:12px}
+#options button{padding:10px 12px;font-size:13px;min-height:42px}
+#wave{position:relative;height:76px;overflow:hidden;isolation:isolate;touch-action:none;border-radius:10px;background:#27203b}
+#wave canvas{position:absolute;z-index:0}
+#offset{position:absolute;inset:0;opacity:0;cursor:ew-resize;height:100%;margin:0;padding:0}
+#wave:focus-within{outline:2px solid pink}
+#span{display:block;font-variant-numeric:tabular-nums;color:#ffcede;margin:9px 0;text-align:center}
+.tools{display:flex;justify-content:center;gap:5px;flex-wrap:wrap}
+#status{top:auto;bottom:84px;right:50%;transform:translateX(50%);pointer-events:none;width:max-content;text-align:center}
+#gate{max-width:min(425px,94vw);padding:clamp(14px,4vw,30px);margin:74px auto 26px}
+#end{font-weight:bold;text-shadow:0 2px 14px #060210,0 3px 25px #060210}
+#end em{color:#fff3c4}
+.bar{background:linear-gradient(transparent,#090518ca);padding:20px 8px 10px}
+body.recording>canvas{object-fit:contain;background:#070813}
+@media(max-width:790px){#make{display:block;width:min(93%,535px);margin:73px auto 28px}#intro{position:relative;top:auto;height:clamp(293px,44svh,405px)}#intro h1{font-size:clamp(36px,10vw,51px);margin:10px auto}#intro p{padding:0 14px}#panel{padding:clamp(14px,5vw,27px)}}
+@media(max-height:540px) and (min-width:620px){#make{display:grid;grid-template-columns:1fr minmax(310px,46%);width:94%;gap:3%;margin:68px auto 22px}#intro{position:sticky;top:60px;height:max(245px,77dvh)}#intro h1{font-size:clamp(29px,4.8vw,47px);margin:6px auto}#intro p{font-size:12px}#gate{display:grid;grid-template-columns:29% 1fr;align-items:center;gap:6px;max-width:80vw;width:610px;margin:55px auto 10px}#gate h1{font-size:32px;margin:0}#bow{grid-row:1/4;width:100%}#error{margin:5px}#panel{padding:15px}}
+@media(prefers-reduced-motion:reduce){#curtain,header a,#typed:after,#panel{animation:none}#curtain{display:none}}
+#make,#gate{box-sizing:border-box}#intro p{padding-inline:10px}#links>div{min-width:0;max-width:100%}
+#status{overflow-wrap:anywhere}
+#end{max-width:92vw;margin:0 auto 12vh;font-size:clamp(46px,10vmin,112px)}
+#end em{font-style:normal;letter-spacing:-.03em;animation:reveal .8s both}
+@media(max-width:370px){#intro h1{font-size:32px}#make{width:94%}#panel{padding:15px}#gate h1{font-size:33px}button.primary{font-size:14px}#intro{height:280px}}
+@media(min-width:791px) and (max-width:1050px){#make{gap:3vw;width:94%}#intro h1{font-size:4.7vw}#intro p{font-size:14px}}
+@media(max-height:520px) and (max-width:619px){#gate h1{font-size:28px;margin:5px}#bow{width:92px}#gate{margin:58px auto 10px}#error{margin:3px}}
+@font-face{font-family:"Playfair Display";src:url("PlayfairDisplay_400Regular_Italic.ttf") format("truetype");font-weight:400;font-style:italic;font-display:swap}
+#ambient{width:46px;height:46px;display:grid;place-items:center;padding:0;border-radius:50%;color:#ffe0ea;transition:background .45s,color .45s,box-shadow .55s;isolation:isolate}
+#ambient[aria-pressed=true]{color:#421c3d;background:#ffc5d9;box-shadow:0 0 24px #ff92cb55}
+#ambient svg{width:24px;height:24px;overflow:visible}
+#ambient .slash{stroke-dasharray:32;stroke-dashoffset:0;transition:stroke-dashoffset .38s}
+#ambient[aria-pressed=true] .slash{stroke-dashoffset:32}
+#ambient:focus-visible,summary:focus-visible,.upload:focus-within{outline:2px solid #ffb4d6;outline-offset:4px}
+#panel h2{font:italic 400 clamp(25px,3vw,32px)/1.23 "Playfair Display",Georgia,serif;letter-spacing:-.025em;text-wrap:balance;margin:0 0 22px;color:#fff1e7}
+#panel h2 span{color:#ffbbd7}
+#pick{font-weight:500;text-align:center;text-wrap:balance;line-height:1.42}
+.upload{padding:17px 10px;text-align:center}
+#tracks summary{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:4px 8px;list-style:none;min-height:58px;padding:6px 0 18px}
+#tracks summary::-webkit-details-marker{display:none}
+#tracks summary::before{content:'♫';color:#ffc2d6;font-size:20px;transition:transform .38s}
+#tracks summary::after{content:'⌄';font-size:22px;color:#e3bada;transition:transform .38s;grid-column:3;grid-row:1}
+#tracks summary b{font-weight:500;font-size:15px;color:#ffefe8}
+#tracks summary i{font:12px system-ui;color:#d4bfdc}
+#tracks summary span{grid-column:2/4;font:italic 400 16px/1.45 "Playfair Display",Georgia,serif;color:#ffc6da;text-wrap:pretty}
+#tracks[open] summary::after{transform:rotate(180deg)}
+#tracks[open] summary::before{transform:rotate(-18deg) scale(1.18)}
+#tracks[open]>label,#tracks[open] #options{animation:softIn .45s both}
+@keyframes softIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:370px){#tracks summary{gap:4px}#tracks summary span{font-size:15px}#panel h2{font-size:25px}}
+@media(prefers-reduced-motion:reduce){#tracks *,#ambient,#ambient *{transition:none!important;animation:none!important}}
+.exportChoice{display:flex;align-items:center;justify-content:center;gap:10px;flex-basis:100%;font:14px system-ui;color:#fff2e6;cursor:pointer;line-height:1.4;padding:5px}
+.exportChoice input{appearance:auto;accent-color:#ffb6d6;margin:0;width:19px;height:19px;padding:0;flex:none}
+.bar{padding-bottom:max(12px,env(safe-area-inset-bottom));bottom:0;max-height:52dvh;overflow:auto;background:linear-gradient(transparent,#090518ed 20%)}.bar .exportChoice{background:#140f23d9;max-width:100%;border:0}
+@media(max-height:520px){.bar>*{padding:7px 10px}.bar{max-height:48dvh}}
+</style>
+<canvas></canvas><div id="curtain" aria-hidden="true"><svg viewBox="0 0 156 103"><path pathLength="1" d="M78 3 Q80 46 116 51 Q80 55 78 97 Q75 55 40 51 Q75 46 78 3Z"/><ellipse pathLength="1" cx="78" cy="52" rx="74" ry="16" transform="rotate(-23 78 52)"/><path pathLength="1" d="M39 13v16m-8-8h16M123 65v22m-11-11h22"/></svg><strong>Stardust</strong><small>by SR</small></div>
+<header><a href="https://github.com/Shivanshraj1" target="_blank" rel="noopener noreferrer" aria-label="Visit SR on GitHub" title="Shivansh Rajput on GitHub">SR<span>↗</span></a></header>
+
+<button id="ambient" type="button" aria-label="Background music" aria-pressed="false" title="Play background music"><svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8"><path d="M9 17V6l11-2v11M9 10l11-2"/><g fill="currentColor"><ellipse cx="6" cy="18" rx="3" ry="2.2"/><ellipse cx="17" cy="16" rx="3" ry="2.2"/></g><path class="slash" d="M3 3L21 21"/></svg></button><main id="make" hidden><section id="intro"><div><small>✦　STARDUST　✦</small><h1>A universe <em id="typed">for them</em></h1></div><p id="tagline">Some people feel like home.</p></section>
+<section id="panel"><h2>A little moment <span>for them</span></h2>
+<form id="builder">
+<label>Your special one’s name<input id="name" required maxlength="30" placeholder="Their name" autocomplete="off"></label>
+<label class="upload"><img id="thumb" alt=""><span id="pick">＋　Pick that pic you keep coming back to</span><span class="note" style="margin:0">Keep their smile front and centre.</span><input type="file" id="file" required accept="image/*"></label>
+<details id="tracks"><summary><b>Add your song <i>· Optional</i></b><span>Some people deserve their own soundtrack.</span></summary>
+<label>Which song makes you think of them?<input id="audio" type="file" accept="audio/*,.mp3,.m4a,.wav"></label>
+<div id="options" hidden><div id="wave"><canvas id="peaks" width="800" height="152"></canvas><input id="offset" aria-label="Clip start in seconds" type="range" min="0" step="0.01" max="0" value="0"></div>
+<output id="span"></output>
+<div class="tools"><button type="button" id="prev">−0.1s</button><button type="button" id="listen">Play clip</button><button type="button" id="next">+0.1s</button><button type="button" id="clear">Remove</button></div></div>
+<p class="note">Drag to choose the part that starts when their portrait appears. Your music stays on this device for previews and downloads. Gift links open silently.</p></details>
+
+<button class="primary" id="create">Generate secret code　→</button></form>
+<div id="links" hidden><div style="width:100%">Secret code　<output id="code"></output></div><button id="copycode">Copy code</button><button id="copy">Copy link</button><button id="share">Share link</button><button id="preview">Preview gift</button><label class="exportChoice"><input type="checkbox" checked id="creatorName">Show name in download</label><button id="download">Download film</button><button id="short">Portrait only</button></div>
+<p class="note">Only use photos you can share. The link carries a small encrypted portrait. Send the code separately and keep both private.</p></section></main>
+<main id="gate" hidden>
+<svg id="bow" viewBox="0 0 240 154" aria-hidden="true">
+<defs><linearGradient id="silk" x2=".18" y2="1"><stop stop-color="#ffdaea"/><stop offset=".32" stop-color="#f88fb9"/><stop offset=".58" stop-color="#b52c66"/><stop offset=".8" stop-color="#ff95be"/><stop offset="1" stop-color="#872047"/></linearGradient>
+<g id="half"><path fill="url(#silk)" d="M119 61 Q88 122 29 121 L51 132 47 151 Q101 131 129 69Z"/><path fill="url(#silk)" d="M122 59 Q45 -25 26 29 C-2 112 66 91 121 67Z"/><path fill="#78143f" d="M110 65 Q28 96 29 56 Q33 31 110 65"/><path fill="url(#silk)" d="M113 66 Q59 50 43 57 Q74 78 113 66"/></g></defs>
+<g id="left"><use href="#half"/></g><g id="right"><use href="#half" transform="translate(240 0) scale(-1 1)"/></g><rect id="knot" x="106" y="45" width="28" height="38" fill="url(#silk)" rx="10"/></svg>
+<small>JUST FOR YOU</small><h1>A little <em>secret</em></h1><form id="unlock"><input id="secret" autocapitalize="off" spellcheck="false" placeholder="Enter secret code" aria-label="Enter secret code" required autocomplete="off"><button class="primary">Untie the ribbon</button><p id="error" role="alert">Enter the code sent with your link</p></form></main>
+<div class="bar" id="bar" hidden><label class="exportChoice"><input type="checkbox" checked id="showName">Show name in download</label><button id="again">Replay</button><button id="save">Download film</button><button id="shortEnd">Portrait only</button><button id="send">Copy link</button><a href="./" id="new">Make yours</a></div>
+<div id="status" role="status"></div>
+<script src="app.js"></script></html>
