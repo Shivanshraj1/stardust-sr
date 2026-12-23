@@ -27,3 +27,30 @@ test('the gallery images are checked in', () => {
     assert.ok(existsSync(file), file)
   }
 })
+
+test('ribbon opens, releases and resets without losing the knot', () => {
+  const elements = {}
+  const find = id => {
+    assert.ok(html.includes('id="' + id + '"'), id)
+    return elements[id] ??= {
+      style: {},
+      setAttribute(key, value) {
+        assert.doesNotMatch(String(value), /NaN|Infinity/)
+        this[key] = value
+      }
+    }
+  }
+  const from = script.indexOf('function ribbonFrame(')
+  const to = script.indexOf('function untieRibbon(')
+  const frame = Function('$', 'ease', script.slice(from, to) + 'return ribbonFrame')(
+    find, x => Math.max(0, Math.min(1, x))
+  )
+  frame(0)
+  const tied = elements.tail.d
+  for (let tick = 1; tick <= 180; tick++) frame(tick / 60)
+  assert.equal(elements.bow.style.opacity, 0)
+  assert.notEqual(elements.tail.d, tied)
+  frame(0)
+  assert.equal(elements.bow.style.opacity, 1)
+  assert.equal(elements.tail.d, tied)
+})

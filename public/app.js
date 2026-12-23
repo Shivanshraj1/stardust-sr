@@ -279,7 +279,10 @@ async function unlock(){
  if(typeof person!=='string'||!person.trim()||person.length>30||!photo.startsWith('data:image/jpeg;base64,'))throw Error()
  await prepare()
  }else if(code?guess!==code:$('secret').value.trim().toLowerCase()!==person.toLowerCase())throw Error()
- $('secret').blur();$('gate').classList.add('open');play();setTimeout(()=>$('gate').hidden=true,1400)
+ $('secret').blur()
+ if(buffer) initAudio()
+ await untieRibbon()
+ play()
  }catch{$('error').textContent='Check the code and try again.'}finally{busy=false}
 }
 $('unlock').onsubmit=e=>{e.preventDefault();unlock()}
@@ -346,3 +349,57 @@ function cycle(){
 }
 $('tagline').textContent=tags[tag]
 if(!matchMedia('(prefers-reduced-motion: reduce)').matches)setTimeout(cycle,4900)
+
+// Both ends belong to one continuous strip. The pinch point drives the silk
+// and the fingers so their contact holds through the entire pull.
+function ribbonFrame(t) {
+ const step = (a,b) => ease((t-a)/(b-a))
+ const set = (id,attrs) => {
+   for (const [key,value] of Object.entries(attrs)) $(id).setAttribute(key,value)
+ }
+ const reach = step(0,.67), grip = step(.56,.88)
+ const pull = step(.85,1.96), slip = step(1.39,2.22), free = step(2,2.95)
+ const x = 202 + 102*pull + 246*free
+ const y = 131 - 46*pull + 9*Math.sin(pull*Math.PI) - 36*free
+ const cx = 120 + 19*pull + 36*slip + 247*free
+ const cy = 64 + 14*pull + 36*slip - 36*free
+ const ax = 37 - 18*slip + 244*free, ay = 133 + 20*slip - 40*free
+ const wave = 21*Math.sin(free*6.28)
+ const d = 'M'+(ax-10)+' '+(ay-11)+' C'+(ax+44)+' '+(ay-12+wave)+' '+(cx-46)+' '+(cy-9+21*slip+wave)+' '+cx+' '+(cy-9)
+   +' C'+(cx+46)+' '+(cy-9-21*slip-wave)+' '+(x-54)+' '+(y-6+wave)+' '+(x+12)+' '+(y-10)
+ set('seam',{d})
+ set('tail',{d:d+' l-9 11 4 12 C'+(x-64)+' '+(y+15+wave)+' '+(cx+46)+' '+(cy+10-21*slip-wave)+' '+cx+' '+(cy+10)
+   +' C'+(cx-46)+' '+(cy+10+21*slip+wave)+' '+(ax+48)+' '+(ay+10+wave)+' '+(ax+10)+' '+(ay+17)+' l4 -18Z'})
+ const pivot = 'translate('+cx+' '+cy+') '
+ const loop = (side,scale) => pivot+'scale('+(side*scale)+' '+scale+') translate(-120 -64)'
+ set('left',{transform:loop(1,1+.08*pull-1.08*step(1.32,2.09))})
+ set('right',{transform:loop(-1,1-step(.87,1.68))})
+ set('knot',{transform:pivot+'rotate('+(-28*slip)+') scale('+(1-step(1.78,2.21))+') translate(-120 -64)'})
+ const hand = 'translate('+(x+174*(1-reach))+' '+(y+38*(1-reach))+') rotate('+(-8*pull)+')'
+ const visible = step(.02,.38)*(1-step(2.42,2.86))
+ set('palm',{opacity:visible,transform:hand+' translate(0 '+(-10*(1-grip))+')'})
+ set('thumb',{opacity:visible,transform:hand+' translate(0 '+(15*(1-grip))+')'})
+ $('bow').style.opacity = 1-step(2.55,2.98)
+}
+function untieRibbon() {
+ const gate = $('gate')
+ gate.classList.add('open')
+ gate.inert = true
+ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+ const startTime = performance.now()
+ return new Promise(resolve => {
+   function tick(now) {
+     const t = (now-startTime)/1000
+     if (!reduced) ribbonFrame(t)
+     else $('bow').style.opacity = 1-ease(t/.38)
+     if (t < (reduced ? .4 : 3)) return requestAnimationFrame(tick)
+     gate.hidden = true
+     gate.inert = false
+     gate.classList.remove('open')
+     ribbonFrame(0)
+     resolve()
+   }
+   requestAnimationFrame(tick)
+ })
+}
+ribbonFrame(0)

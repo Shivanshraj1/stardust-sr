@@ -20,6 +20,8 @@ It starts with their name. A few letters gather into a heart, drift through a ga
 
 <p align="center"><em>“I had a whole universe to choose from. I still picked you.”</em></p>
 
+![A hand pulls one satin tail until the bow slips free](docs/ribbon.png)
+
 ### For the person you just thought of
 
 Type their name, pick that photo and keep their smile near the centre. Preview it once, then send them the link. Save the secret code for a second message. Keep the entire link, including the part after the hash. Anyone with both can open the gift.

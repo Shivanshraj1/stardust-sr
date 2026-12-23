@@ -7,7 +7,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="site.webmanifest">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#070414;color:#fff4f3;font:15px system-ui;min-height:100svh;display:grid;place-items:center}canvas{position:fixed;inset:0;width:100%;height:100%;z-index:-1}header{position:fixed;top:22px;left:6vw;font:italic 21px Georgia;color:#ffccdf}main{width:min(90%,418px);margin:78px auto 42px;text-align:center}h1{font:normal clamp(34px,5vw,48px)/1.05 Georgia;margin:10px 0 18px;letter-spacing:-1.6px}em{color:#ffb1cd}small{font:11px system-ui;letter-spacing:3px;color:#f5bad3}p{line-height:1.55;color:#c8bed7;font-size:14px}input,button,.upload,a{font:inherit;color:inherit;border:1px solid #ffffff35;background:#21172acc;border-radius:16px;padding:15px 18px;text-decoration:none}input{width:100%;margin:8px auto 14px;display:block;font-size:16px}button,a,.upload{cursor:pointer}button:hover,a:hover,.upload:hover{border-color:pink}button:disabled{opacity:.65}button.primary{width:100%;background:linear-gradient(105deg,#ffcad4,#f9aecf 55%,#d4b7fa);color:#2b101e;font-weight:650;border:none;box-shadow:0 8px 36px #ff86b628}.upload{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;border-style:dashed;min-height:80px;margin-bottom:15px}.upload input{position:absolute;inset:0;margin:0;height:100%;opacity:0;cursor:pointer}label{display:block;text-align:left;font-size:14px}#thumb{max-width:54px;max-height:66px;border-radius:7px}.note{font-size:12px}#bow{display:block;margin:auto;width:min(210px,48vw);overflow:visible;filter:drop-shadow(0 8px 16px #ff659344)}#bow g{transform-origin:center;transition:transform 1.22s cubic-bezier(.35,0,.4,1),opacity 1.3s}.open #left{transform:translate(-65vw,25vh) rotate(-80deg) scaleY(.3);opacity:0}.open #right{transform:translate(65vw,25vh) rotate(80deg) scaleY(.3);opacity:0}.open form,.open #knot,.open h1,.open p,.open small{opacity:0;transition:.45s}.bar{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:7px;flex-wrap:wrap;width:100%;padding:0 8px}.bar>*{padding:11px 13px;font-size:13px;border-radius:24px}#status{position:fixed;top:14px;right:18px;max-width:72%;background:#170e29;border-radius:14px;padding:10px;font-size:13px}#status:empty,[hidden]{display:none!important}#links{display:flex;gap:9px;justify-content:center;flex-wrap:wrap;margin-top:12px}#secret{text-align:center}#error{color:#ffb9b9}#gate{margin-bottom:80px}
+*{box-sizing:border-box}body{margin:0;background:#070414;color:#fff4f3;font:15px system-ui;min-height:100svh;display:grid;place-items:center}canvas{position:fixed;inset:0;width:100%;height:100%;z-index:-1}header{position:fixed;top:22px;left:6vw;font:italic 21px Georgia;color:#ffccdf}main{width:min(90%,418px);margin:78px auto 42px;text-align:center}h1{font:normal clamp(34px,5vw,48px)/1.05 Georgia;margin:10px 0 18px;letter-spacing:-1.6px}em{color:#ffb1cd}small{font:11px system-ui;letter-spacing:3px;color:#f5bad3}p{line-height:1.55;color:#c8bed7;font-size:14px}input,button,.upload,a{font:inherit;color:inherit;border:1px solid #ffffff35;background:#21172acc;border-radius:16px;padding:15px 18px;text-decoration:none}input{width:100%;margin:8px auto 14px;display:block;font-size:16px}button,a,.upload{cursor:pointer}button:hover,a:hover,.upload:hover{border-color:pink}button:disabled{opacity:.65}button.primary{width:100%;background:linear-gradient(105deg,#ffcad4,#f9aecf 55%,#d4b7fa);color:#2b101e;font-weight:650;border:none;box-shadow:0 8px 36px #ff86b628}.upload{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;border-style:dashed;min-height:80px;margin-bottom:15px}.upload input{position:absolute;inset:0;margin:0;height:100%;opacity:0;cursor:pointer}label{display:block;text-align:left;font-size:14px}#thumb{max-width:54px;max-height:66px;border-radius:7px}.note{font-size:12px}#bow{display:block;margin:auto;width:min(210px,48vw);overflow:visible;filter:drop-shadow(0 8px 16px #ff659344)}.open form,.open h1,.open p,.open small{opacity:0;transition:.45s}.bar{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:7px;flex-wrap:wrap;width:100%;padding:0 8px}.bar>*{padding:11px 13px;font-size:13px;border-radius:24px}#status{position:fixed;top:14px;right:18px;max-width:72%;background:#170e29;border-radius:14px;padding:10px;font-size:13px}#status:empty,[hidden]{display:none!important}#links{display:flex;gap:9px;justify-content:center;flex-wrap:wrap;margin-top:12px}#secret{text-align:center}#error{color:#ffb9b9}#gate{margin-bottom:80px}
 body{background:none;overflow-x:hidden;font-family:system-ui;color:#fff6ef}
 canvas{z-index:-1}html{background:#070813}
 header{z-index:5;left:4vw;top:24px;pointer-events:none;font-size:19px;color:#ffdbca;animation:glint 4s ease-in-out infinite}
@@ -16,7 +16,7 @@ header{z-index:5;left:4vw;top:24px;pointer-events:none;font-size:19px;color:#ffd
 #intro{text-align:center;align-self:stretch;display:flex;flex-direction:column;justify-content:space-between;padding:4% 0}
 h1{font-size:clamp(44px,5.3vw,76px);line-height:1.04;letter-spacing:-.045em;margin:16px 0}
 #gate h1{font-size:46px}#gate{background:linear-gradient(#0e0b1c66,#0d0a1cee 50%);padding:26px;border-radius:30px;backdrop-filter:blur(9px)}
-#gate.open{background:none;backdrop-filter:none}
+#gate.open{background:none;backdrop-filter:none;pointer-events:none}#gate.open #bow{position:relative;z-index:2}
 #panel{padding:clamp(20px,3vw,32px);border:1px solid #ecd9ff2d;border-radius:28px;background:linear-gradient(140deg,#30233fd9,#100e21ee);box-shadow:0 32px 90px #0006;backdrop-filter:blur(18px);animation:rise .9s both}
 @keyframes rise{from{opacity:0;transform:translateY(20px)}}
 h2{font:normal 29px Georgia;margin:0 0 23px}
@@ -132,10 +132,46 @@ body.recording>canvas{object-fit:contain;background:#070813}
 <div id="links" hidden><div style="width:100%">Secret code　<output id="code"></output></div><button id="copycode">Copy code</button><button id="copy">Copy link</button><button id="share">Share link</button><button id="preview">Preview gift</button><label class="exportChoice"><input type="checkbox" checked id="creatorName">Show name in download</label><button id="download">Download film</button><button id="short">Portrait only</button></div>
 <p class="note">Only use photos you can share. The link carries a small encrypted portrait. Send the code separately and keep both private.</p></section></main>
 <main id="gate" hidden>
-<svg id="bow" viewBox="0 0 240 154" aria-hidden="true">
-<defs><linearGradient id="silk" x2=".18" y2="1"><stop stop-color="#ffdaea"/><stop offset=".32" stop-color="#f88fb9"/><stop offset=".58" stop-color="#b52c66"/><stop offset=".8" stop-color="#ff95be"/><stop offset="1" stop-color="#872047"/></linearGradient>
-<g id="half"><path fill="url(#silk)" d="M119 61 Q88 122 29 121 L51 132 47 151 Q101 131 129 69Z"/><path fill="url(#silk)" d="M122 59 Q45 -25 26 29 C-2 112 66 91 121 67Z"/><path fill="#78143f" d="M110 65 Q28 96 29 56 Q33 31 110 65"/><path fill="url(#silk)" d="M113 66 Q59 50 43 57 Q74 78 113 66"/></g></defs>
-<g id="left"><use href="#half"/></g><g id="right"><use href="#half" transform="translate(240 0) scale(-1 1)"/></g><rect id="knot" x="106" y="45" width="28" height="38" fill="url(#silk)" rx="10"/></svg>
+<svg id="bow" viewBox="0 0 240 154" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <defs>
+  <linearGradient id="silk" x2=".14" y2="1">
+   <stop stop-color="#ffdaea"/><stop offset=".3" stop-color="#fb8bb7"/><stop offset=".63" stop-color="#b52c66"/><stop offset=".87" stop-color="#ff95be"/><stop offset="1" stop-color="#872047"/>
+  </linearGradient>
+  <linearGradient id="skin" x2=".15" y2="1">
+   <stop stop-color="#fff2da"/><stop offset=".45" stop-color="#f7bdab"/><stop offset="1" stop-color="#b86375"/>
+  </linearGradient>
+  <linearGradient id="sleeve" x2="0" y2="1">
+   <stop stop-color="#996696"/><stop offset=".4" stop-color="#4e2b64"/><stop offset="1" stop-color="#231632"/>
+  </linearGradient>
+
+ </defs>
+ <g id="palm" opacity="0">
+  <path fill="url(#skin)" d="M168 12L121 5C95 2 82 -23 60 -22L17 -16Q-9 -13 -5 -1Q-3 5 12 2L46 -2L64 10L34 9Q23 10 22 18Q20 26 34 29Q30 38 45 42Q48 52 66 52L98 52Q110 51 118 54L163 69Z"/>
+  <path d="M34 29Q47 25 69 34M45 42Q55 39 71 44M49 -2Q57 4 62 9" fill="none" stroke="#a65468" stroke-width="1.6"/>
+  <path fill="url(#sleeve)" d="M126 -1L415 40L415 165L111 61Q111 21 126 -1"/>
+  <path d="M121 0Q108 22 108 57M131 1Q118 25 118 61" fill="none" stroke="#ffd6ac" stroke-width="3"/>
+  <path d="M48 27L45 40" stroke="#ffdaaf" stroke-width="4"/>
+  <circle cx="46" cy="34" r="3" fill="#fff8ee"/>
+ </g>
+ <path id="tail" fill="url(#silk)"/>
+ <path id="seam" fill="none" stroke="#ffd6e6" stroke-width="1.3" opacity=".68"/>
+ <g id="loops"><g id="left">
+   <path fill="url(#silk)" d="M122 59 Q45 -25 26 29 C-2 112 66 91 121 67Z"/>
+   <path fill="#78143f" d="M110 65 Q28 96 29 56 Q33 31 110 65"/>
+   <path fill="url(#silk)" d="M113 66 Q59 50 43 57 Q74 78 113 66"/>
+  </g><g id="right">
+   <path fill="url(#silk)" d="M122 59 Q45 -25 26 29 C-2 112 66 91 121 67Z"/>
+   <path fill="#78143f" d="M110 65 Q28 96 29 56 Q33 31 110 65"/>
+   <path fill="url(#silk)" d="M113 66 Q59 50 43 57 Q74 78 113 66"/>
+  </g></g>
+ <rect id="knot" x="106" y="45" width="28" height="38" fill="url(#silk)" rx="10"/>
+ <g id="thumb" opacity="0">
+  <path fill="url(#skin)" d="M87 19Q73 39 51 30L7 10Q-6 5 -4 -3Q0 -10 15 -5L44 6Q65 10 75 3"/>
+  <path fill="#b44969" d="M0 -3Q3 -7 16 -3L21 1Q19 7 13 6Q0 3 0 -3"/>
+  <path fill="none" stroke="#ffe0dd" stroke-width="1.4" d="M4 -2L14 0"/>
+ </g>
+</svg>
+
 <small>JUST FOR YOU</small><h1>A little <em>secret</em></h1><form id="unlock"><input id="secret" autocapitalize="off" spellcheck="false" placeholder="Enter secret code" aria-label="Enter secret code" required autocomplete="off"><button class="primary">Untie the ribbon</button><p id="error" role="alert">Enter the code sent with your link</p></form></main>
 <div class="bar" id="bar" hidden><label class="exportChoice"><input type="checkbox" checked id="showName">Show name in download</label><button id="again">Replay</button><button id="save">Download film</button><button id="shortEnd">Portrait only</button><button id="send">Copy link</button><a href="./" id="new">Make yours</a></div>
 <div id="status" role="status"></div>
