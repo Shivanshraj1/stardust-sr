@@ -28,9 +28,12 @@ Type their name, pick that photo and keep their smile near the centre. Preview i
 
 If the two of you have a song, find the line they’d recognise in a heartbeat. The clip starts when the portrait appears. Save the full sequence or just the portrait, with or without the name. Keep the tab active while it records. The browser chooses MP4 or WebM. The WebCodecs path renders 1080 × 1920 at 30 frames per second. Devices using live recording depend on browser and hardware performance.
 
-**Make it move.** Choose Colour or Black & White, then Simple 3D or Animated. Use **Keep the whole photo in frame** for group pictures. The camera moves the whole portrait together, with light drifting outside the frame. **Preview movement** shows the lettering before you create a gift.
+**Make it move.** Choose Animated to see the suggested hair area in mint and the eyelids in gold. Brush or erase the breeze, then drag from the pin of a jhumka to its lower corner. Choose **Preview movement** to see the result before making a gift. The letters stay in place while the colours behind them move.
 
-For one face with both eyes clearly visible, you can add a blink. Place the rings on the pupils and preview the result. Leave it off for groups, glasses, profiles or closed eyes. Each new upload starts with blinking off.
+**Keep their expression.** Turn off blinking for glasses or a poor fit. For group shots, use **Keep the whole photo in frame**. If the browser cannot find a single clear face, it skips automatic motion. You can still brush hair by hand.
+
+The browser downloads MediaPipe Tasks Vision from jsDelivr and models from Google on first use of Animated. Detection runs locally. Encrypted gifts include the selected movement areas and eye contours so playback does not need to run detection again.
+
 
 **Pick a soundtrack.** Try Shaam, Purani Yaadein or Nachde, or load a song of your own. Drag the waveform to hear a different passage. For silence, leave the music empty and turn off the opening chimes.
 

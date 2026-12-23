@@ -124,14 +124,6 @@ test('personal audio keeps the chosen range in full and portrait downloads', asy
   }
 })
 
-test('reject overlapping, steeply tilted, cropped or widely separated eye positions',()=>{
-  const valid=new Function(script.slice(script.indexOf('function plausibleEyes'),script.indexOf('async function prepare'))+';return plausibleEyes')()
-  assert.ok(valid([[.32,.41],[.61,.44]]))
-  for(const pair of [[[.4,.45],[.43,.46]],[[.28,.2],[.5,.55]],[[.03,.4],[.33,.4]],[[.2,.4],[.8,.4]]]){
-    assert.equal(valid(pair),false)
-  }
-})
-
 test('motion leaves the entire settled portrait on a single plane',()=>{
   const source=script.slice(script.indexOf('function paintPortrait'),script.indexOf('function draw(now)'))
   const paint=new Function('ease','musicEnergy','beats','pi','noName',source+';return paintPortrait')(
@@ -142,4 +134,37 @@ test('motion leaves the entire settled portrait on a single plane',()=>{
     paint(time,g,390,844,{motion,blink:false},'portrait',[],[],preview)
     assert.deepEqual(calls,[['portrait',-48,-60,96,120]])
   }
+})
+
+const motion=Function(read(root+'/motion.js')+';return PortraitMotion')()
+const eye=(cx,cy)=>[-1,1].map(dir=>Array.from({length:9},(_,i)=>[cx+(i-4)*.016,cy+dir*.019*Math.sin(i*Math.PI/8)]))
+const contours=[eye(.35,.42),eye(.65,.42)]
+const pixels=Uint8ClampedArray.from({length:288*360*4},(_,i)=>i%4===3?255:i%239)
+test('blink changes only the two traced eyes and resets exactly',()=>{
+  assert.ok(motion.valid(contours))
+  assert.equal(motion.valid([eye(.3,.4),eye(.32,.4)]),false)
+  assert.equal(motion.valid([eye(.3,.4),[contours[1][0],contours[1][0]]]),false)
+  const frame=motion.make(pixels,288,360,{contours})
+  const closed=frame(2.7,1,0)
+  let count=0
+  for(let i=0;i<closed.length;i+=4)if(closed[i]!==pixels[i]){
+    count++
+    const x=i/4%288/288,y=Math.floor(i/4/288)/360
+    assert.ok(y>.39&&y<.45&&(Math.abs(x-.35)<.066||Math.abs(x-.65)<.066))
+  }
+  assert.ok(count>150)
+  assert.deepEqual(frame(3,0,0),pixels)
+})
+test('breeze and earring motion are confined to selected regions',()=>{
+  const mask=Uint8Array.from({length:6480},(_,i)=>i%72<10?255:0)
+  const frame=motion.make(pixels,288,360,{hair:btoa(String.fromCharCode(...mask)),jewels:[[.8,.5,.1,.15]]})
+  const a=frame(4,0,.3).slice(),b=frame(4.5,0,.3)
+  let hair=0,jewel=0
+  for(let i=0;i<a.length;i+=4)if(a[i]!==b[i]){
+    const x=i/4%288/288,y=Math.floor(i/4/288)/360
+    if(x<.15)hair++
+    else if(x>.74&&x<.86&&y>.5&&y<.65)jewel++
+    else assert.fail('Unexpected movement')
+  }
+  assert.ok(hair>100&&jewel>100)
 })

@@ -141,6 +141,15 @@ dialog button.secondary{border:0;background:none;color:#efc1dc}
 #motionSample{position:absolute;inset:0;width:100%;height:100%;z-index:1;border-radius:15px}
 #tryMotion{color:#ffd6ea;margin:10px auto 0;min-height:42px}
 #fitRow{font-size:13px;margin:6px auto}
+#zones{position:absolute;inset:0;z-index:2;touch-action:none;width:100%;height:100%;cursor:crosshair}
+#editor{margin:10px auto;border:0;padding:0;min-width:0;width:100%}
+#editor legend{font-size:13px;color:#ffc6da;margin:auto}
+#tools{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+#tools button{padding:8px;font-size:13px;width:auto;margin:4px 0}
+#tools [aria-pressed=true]{background:#ffcbdf;color:#211126}
+#editor .exportChoice{display:inline-flex;width:auto;margin:2px 4px;padding:4px}
+#align{width:min(280px,69vw,39dvh)}
+#detectInfo{margin:4px}
 </style>
 <canvas></canvas><div id="curtain" aria-hidden="true"><svg viewBox="0 0 156 103"><path pathLength="1" d="M78 3 Q80 46 116 51 Q80 55 78 97 Q75 55 40 51 Q75 46 78 3Z"/><ellipse pathLength="1" cx="78" cy="52" rx="74" ry="16" transform="rotate(-23 78 52)"/><path pathLength="1" d="M39 13v16m-8-8h16M123 65v22m-11-11h22"/></svg><strong>Stardust</strong><small>by SR</small></div>
 <header><a href="https://github.com/Shivanshraj1" target="_blank" rel="noopener noreferrer" aria-label="Visit SR on GitHub" title="Shivansh Rajput on GitHub">SR<span>↗</span></a></header>
@@ -216,8 +225,13 @@ dialog button.secondary{border:0;background:none;color:#efc1dc}
 <h2 id="chooseStyle">How should it feel?</h2>
 <div class="pair"><button id="colour" aria-pressed="true">Colour</button><button id="mono" aria-pressed="false">Black &amp; white</button></div>
 <div class="pair"><button id="still" aria-pressed="true">Simple 3D</button><button id="motion" aria-pressed="false">Animated</button></div>
-<div id="align"><img id="sample" alt="Your portrait crop" draggable="false"><canvas hidden id="motionSample" width="480" height="600" aria-label="Animated letter portrait preview"></canvas><button id="eyeA" aria-label="First eye position" hidden></button><button id="eyeB" aria-label="Second eye position" hidden></button></div>
-<label class="exportChoice" id="blinkChoice" hidden><input id="blink" type="checkbox">Add a gentle blink</label><button id="tryMotion" class="secondary">Preview movement</button><p id="guide" aria-live="polite"></p>
+<div id="align"><img id="sample" alt="Your portrait crop" draggable="false"><canvas hidden id="motionSample" width="480" height="600" aria-label="Animated letter portrait preview"></canvas><canvas hidden id="zones" width="288" height="360" aria-label="Paint hair movement or select earrings"></canvas></div>
+<fieldset id="editor" hidden><legend>Portrait motion</legend>
+<div id="tools"><button id="hair">Hair</button><button id="erase">Erase</button><button id="jewel">Jhumka</button><button id="resetMotion">Clear</button></div>
+<label class="exportChoice"><input id="wind" type="checkbox">Hair breeze</label>
+<label class="exportChoice"><input id="blink" type="checkbox">Gentle blink</label>
+<p id="detectInfo" class="note"></p></fieldset>
+<button id="tryMotion" class="secondary">Preview movement</button><p id="guide" aria-live="polite"></p>
 <label class="exportChoice"><input type="checkbox" id="sparkle" checked>Soft chimes for the opening</label>
 <label class="exportChoice"><input id="locked" type="checkbox">Require a secret code</label>
 <p class="note">Creating a link stores the encrypted portrait and settings. Leave the code off to unwrap automatically.</p>
@@ -225,4 +239,4 @@ dialog button.secondary{border:0;background:none;color:#efc1dc}
 <dialog id="sharing" aria-labelledby="shareHeading"><h2 id="shareHeading">Made for them</h2><p id="shareText"></p>
 <button class="primary" id="nativeShare">Share video</button><button id="caption">Copy message</button> <button id="localSave">Save video</button>
 <button class="secondary" id="dismiss">Close</button></dialog>
-<script src="export.js"></script><script src="app.js"></script></html>
+<script src="export.js"></script><script src="motion.js"></script><script src="app.js"></script></html>

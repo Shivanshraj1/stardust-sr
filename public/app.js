@@ -142,42 +142,9 @@ function paintPortrait(t,g,W,H,style,atlas,grid,lids,preview){
  g.imageSmoothingEnabled=true
  g.imageSmoothingQuality='medium'
  if(scatter===0){
-   // The picture moves as one rigid plane, even for groups and off-centre faces.
-   g.drawImage(atlas,-48,-60,96,120)
-   if(style.motion){
-     g.save()
-     g.globalAlpha=.64*ease((t-2.15)/.65)*ease((12.35-t)/.65)
-     for(let i=0;i<44;i++){
-       const phase=(t*.085+i*.618)%1
-       const side=i%2?1:-1
-       const x=side*(49.6+1.25*Math.sin(phase*8+i))
-       const y=60-120*phase
-       g.fillStyle=i%3?'#ffccdd':'#fff3d9'
-       g.beginPath()
-       g.arc(x,y,(.08+.13*amp+.12*Math.sin(phase*pi)),0,2*pi)
-       g.fill()
-     }
-     g.restore()
-   }
-   if(blink>.001){
-     for(const lid of lids){
-       g.save()
-       g.translate(lid.x,lid.y)
-       g.rotate(lid.angle)
-       g.scale(lid.span,lid.span)
-       // A descending curved edge covers the pupil. Surrounding pixels never move.
-       const y=-.114+.19*blink
-       g.beginPath()
-       g.moveTo(-.247,0)
-       g.quadraticCurveTo(0,-.222,.247,0)
-       g.quadraticCurveTo(0,y*2,-.247,0)
-       g.closePath()
-       g.clip()
-       g.globalAlpha=Math.min(1,blink*3)
-       g.drawImage(lid.patch,-.25,-.12,.5,.24)
-       g.restore()
-     }
-   }
+   // Animate the source pixels before applying the name stencil.
+   const frame=typeof lids==='function'?lids(t,blink,amp):atlas
+   g.drawImage(frame,-48,-60,96,120)
  }else if(leave<1){
    // Trace the same glyphs from the flower into place, then toward the galaxy.
    const zoom=1/size
@@ -567,7 +534,7 @@ function restore(plain){
  person=name;photo=image
  if(opts){
    if(!Array.isArray(opts.eyes)||opts.eyes.length!==2||!opts.eyes.every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(v=>Number.isFinite(v)&&v>=0&&v<=1)))throw Error()
-   style={mono:!!opts.mono,motion:!!opts.motion,blink:!!opts.blink,eyes:opts.eyes,chimes:!!opts.chimes,track:tracks.includes(opts.track)?opts.track:'',offset:Number(opts.offset)||0}
+   style={hair:opts.hair,contours:opts.contours,jewels:opts.jewels,mono:!!opts.mono,motion:!!opts.motion,blink:!!opts.blink,eyes:opts.eyes,chimes:!!opts.chimes,track:tracks.includes(opts.track)?opts.track:'',offset:Number(opts.offset)||0}
  }else style.chimes=false
 }
 async function reveal(){
@@ -642,13 +609,6 @@ const copy=async()=>{try{await navigator.clipboard.writeText(link);msg(instant?'
 $('copy').onclick=$('send').onclick=copy
 $('share').onclick=()=>navigator.share?navigator.share({title:'A little secret',url:link}).catch(()=>{}):copy()
 const read=async src=>{let im=new Image;im.src=src;await im.decode();return im}
-function plausibleEyes(eyes){
- const [[x,y],[u,v]]=eyes
- const dx=(u-x)*96,dy=(v-y)*120
- const span=Math.hypot(dx,dy)
- return dx>=14 && span<=44 && Math.abs(dy)<dx*.58 &&
-   Math.min(x,1-u)*96>span*.29 && Math.min(y,v,1-y,1-v)*120>span*.27
-}
 async function prepare(){
  const next=await buildPortrait(photo,person,style)
  atlas?.close?.()
@@ -660,60 +620,43 @@ async function buildPortrait(photo,person,style){
  const d=p.getImageData(0,0,288,360).data
  const letters=person.toUpperCase().replace(/\s/g,'')
  const chars=typeof Intl.Segmenter==='function'?Array.from(new Intl.Segmenter().segment(letters),v=>v.segment):Array.from(letters)
- const [[ax,ay],[bx,by]]=style.eyes
- const span=Math.hypot((bx-ax)*96,(by-ay)*120)
- const angle=Math.atan2((by-ay)*120,(bx-ax)*96)
- const grid=[],lids=[]
+ const grid=[]
  const sheet=surface(1440,1800),a=sheet.getContext('2d')
  a.font='bold 13px monospace';a.textAlign='center';a.textBaseline='middle'
- const colour=(j,boost=1.19)=>{
-   const l=.299*d[j]+.587*d[j+1]+.114*d[j+2]
-   const value=n=>Math.min(255,Math.round((style.mono?l:d[j+n])*boost))
-   return 'rgb('+value(0)+','+value(1)+','+value(2)+')'
- }
- // A low tint under each character keeps stars out of the eyes.
- a.fillStyle='#080714';a.fillRect(0,0,1440,1800)
- 
+ // Each row reads the name in order. Keep glyphs fixed as the colours move.
+ a.fillStyle='#333';a.fillRect(0,0,1440,1800)
+ a.fillStyle='#fff'
  for(let y=0;y<150;y++){
    for(let x=0;x<120;x++){
-     const j=4*(Math.floor((y+.5)*2.4)*288+Math.floor((x+.5)*2.4))
-     a.fillStyle=colour(j,.27)
-     a.fillRect(x*12,y*12,12,12)
-     a.fillStyle=colour(j,1.36)
      a.fillText(chars[(x+y)%chars.length],x*12+6,y*12+6,12)
      const angle=rand()*2*pi
      grid.push([x*.8-47.6,y*.8-59.6,x*12,y*12,angle,Math.sqrt(rand()),rand()*.38])
    }
    if(y%50===49)await new Promise(resolve=>setTimeout(resolve,0))
  }
- const atlas=typeof createImageBitmap==='function'?await createImageBitmap(sheet):await read(sheet.toDataURL())
- if(style.motion&&style.blink&&plausibleEyes(style.eyes)){
-   for(const [ex,ey] of style.eyes){
-     const cols=2*Math.max(4,Math.round(span*.15625)),rows=cols/2
-     const patch=surface(cols*12,rows*12),q=patch.getContext('2d')
-     q.font='bold 13px monospace';q.textAlign='center';q.textBaseline='middle'
-     for(let col=0;col<cols;col++){
-       const dx=((col+.5)/cols-.5)*span*.5
-       const sample=(k)=>{
-         const x=Math.round(288*ex+3*(dx*Math.cos(angle)-k*span*Math.sin(angle)))
-         const y=Math.round(360*ey+3*(dx*Math.sin(angle)+k*span*Math.cos(angle)))
-         return (Math.max(0,Math.min(359,y))*288+Math.max(0,Math.min(287,x)))*4
-       }
-       const upper=sample(-.122),lower=sample(.135)
-       const skin=d[upper+1]>d[lower+1]?upper:lower
-       for(let row=0;row<rows;row++){
-         const side=Math.abs(dx/(span*.25))
-         const lash=Math.abs(row+.5-rows*(.5+.24*(1-side**2)))<.55
-         const shade=lash?.54:1.05+.21*row/rows
-         q.globalAlpha=ease((1-side)*4)
-         q.fillStyle=colour(skin,lash?.19:.34)
-         q.fillRect(col*12,row*12,12,12)
-         q.fillStyle=colour(row>rows*.8?lower:skin,shade)
-         q.fillText(chars[(row+col)%chars.length],col*12+6,row*12+6,12)
-       }
-     }
-     lids.push({x:ex*96-48,y:ey*120-60,span,angle,patch})
+ const output=surface(1440,1800),o=output.getContext('2d')
+ const pixels=p.createImageData(288,360)
+ function colourFrame(data){
+   pixels.data.set(data)
+   if(style.mono)for(let i=0;i<data.length;i+=4){
+     const l=.299*data[i]+.587*data[i+1]+.114*data[i+2]
+     pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=l
    }
+   p.putImageData(pixels,0,0)
+   o.drawImage(c,0,0,1440,1800)
+   o.globalCompositeOperation='lighter';o.globalAlpha=.36
+   o.drawImage(c,0,0,1440,1800)
+   o.globalAlpha=1;o.globalCompositeOperation='multiply'
+   o.drawImage(sheet,0,0)
+   o.globalCompositeOperation='source-over'
+   return output
+ }
+ colourFrame(d)
+ const atlas=typeof createImageBitmap==='function'?await createImageBitmap(output):await read(output.toDataURL())
+ let lids=null
+ if(style.motion&&(style.hair||style.jewels?.length||style.blink)){
+   const sample=PortraitMotion.make(d,288,360,style)
+   lids=(t,blink,amp)=>colourFrame(sample(t,blink,amp))
  }
  return {atlas,grid,lids}
 }
@@ -732,7 +675,7 @@ function framePhoto(){
  $('thumb').src=photo
  $('links').hidden=true
  $('blink').checked=false
- style.blink=false
+ style.motion=false;style.scanned=false;style.blink=false;style.hair=null;style.jewels=[];style.contours=[];scan=null
 }
 $('fitPhoto').onchange=()=>{if(original)framePhoto()}
 $('name').oninput=$('file').oninput=()=>{$('links').hidden=true}
@@ -754,29 +697,83 @@ $('file').onchange=async e=>{
    $('pick').textContent='Cute pick! Try another?'
  }catch{msg('Choose a readable JPEG, PNG or WebP')}finally{URL.revokeObjectURL(url)}
 }
-function locateEyes(){
- const c=surface(96,120),p=c.getContext('2d')
- p.drawImage($('thumb'),0,0,96,120)
- const d=p.getImageData(0,0,96,120).data
- const luminosity=(x,y)=>d[4*(y*96+x)+1]
- const candidates=[]
- for(let y=25;y<68;y++)for(let x=14;x<82;x++){
-   const centre=(luminosity(x-1,y)+2*luminosity(x,y)+luminosity(x+1,y))/4
-   const cheeks=(luminosity(x,y+5)+luminosity(x,y-3))/2
-   const sides=(luminosity(x-4,y)+luminosity(x+4,y))/2
-   candidates.push({x,y,score:Math.min(cheeks-centre,sides-centre)+.3*(cheeks-centre)})
+let scan=null,tool='hair',brush=null,stroke
+function maskString(){return btoa(String.fromCharCode(...brush))}
+function overlay(){
+ const el=$('zones'),p=el.getContext('2d')
+ p.clearRect(0,0,288,360)
+ p.fillStyle='#88efdc'
+ if($('wind').checked)for(let i=0;i<brush.length;i++){
+   if(!brush[i])continue
+   p.globalAlpha=brush[i]/670
+   p.fillRect(i%72*4,Math.floor(i/72)*4,4,4)
  }
- candidates.sort((a,b)=>b.score-a.score)
- const best=candidates.slice(0,160)
- let score=-Infinity,pair=[[.34,.43],[.66,.43]]
- for(const a of best)for(const b of best){
-   const dx=b.x-a.x,dy=Math.abs(a.y-b.y)
-   if(dx<16||dx>43||dy>dx*.6)continue
-   const rank=a.score+b.score-2*dy-Math.abs(dx-26)-Math.abs(a.x+b.x-96)*.55-Math.abs(a.y+b.y-94)*.4
-   if(rank>score){score=rank;pair=[a,b].map(v=>[(v.x+.5)/96,(v.y+.5)/120])}
+ p.globalAlpha=1;p.lineWidth=1.5;p.strokeStyle='#ffdb8a'
+ for(const [cx,y,w,h] of draft.jewels){
+   p.beginPath();p.ellipse(cx*288,(y+h/2)*360,w*144,h*180,0,0,2*pi);p.stroke()
  }
- return pair
+ if($('blink').checked)for(const eye of draft.contours||[])for(const line of eye){
+   p.beginPath();for(const [x,y] of line)p.lineTo(x*288,y*360);p.stroke()
+ }
 }
+function detectPhoto(){
+ if(scan)return
+ const current=scan={pending:true}
+ 
+ const timer=new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),23000))
+ Promise.race([read(photo).then(im=>PortraitMotion.detect(im)),timer]).then(result=>{
+   current.data=result
+ }).catch(()=>{current.failed=true}).finally(()=>{
+   current.pending=false
+   if(current!==scan||!draft.motion)return
+   applyScan()
+ })
+}
+function applyScan(){
+ if(!scan?.data||draft.scanned){showOptions();return}
+ draft.scanned=true
+ const data=scan.data
+ draft.contours=data.eyes
+ brush=PortraitMotion.field(data.mask)
+ $('wind').checked=!!data.mask
+ $('blink').checked=!!data.eyes.length
+ showOptions()
+}
+function paintZone(e){
+ const r=$('zones').getBoundingClientRect()
+ const x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))
+ if(!stroke)return
+ if(tool==='jewel'){
+   const w=Math.min(.16,Math.max(.024,Math.abs(x-stroke.x)*2)),h=Math.min(.23,Math.max(.03,y-stroke.y))
+   draft.jewels[stroke.index]=[stroke.x,stroke.y,w,h]
+ }else{
+   $('wind').checked=true
+   const steps=Math.ceil(Math.hypot((x-stroke.x)*72,(y-stroke.y)*90))+1
+   for(let n=1;n<=steps;n++){
+     const u=72*(stroke.x+(x-stroke.x)*n/steps),v=90*(stroke.y+(y-stroke.y)*n/steps)
+     for(let j=Math.max(0,Math.floor(v-4));j<Math.min(90,v+4);j++)
+       for(let i=Math.max(0,Math.floor(u-4));i<Math.min(72,u+4);i++){
+         const distance=Math.hypot(i+.5-u,j+.5-v)
+         if(distance<3.4)brush[j*72+i]=tool==='erase'?0:Math.max(brush[j*72+i],255*ease(3.4-distance))
+       }
+   }
+   stroke.x=x;stroke.y=y
+ }
+ overlay()
+ $('finish').disabled=true
+}
+$('zones').onpointerdown=e=>{
+ if(scan?.pending||demoModel||$('tryMotion').disabled)return
+ const el=$('zones'),r=el.getBoundingClientRect()
+ el.setPointerCapture(e.pointerId)
+ stroke={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height,index:Math.min(1,draft.jewels.length)}
+ paintZone(e)
+}
+$('zones').onpointermove=e=>{if(stroke)paintZone(e)}
+$('zones').onlostpointercapture=()=>{stroke=null;showOptions()}
+for(const id of ['hair','erase','jewel'])$(id).onclick=()=>{tool=id;showOptions()}
+$('resetMotion').onclick=()=>{brush.fill(0);draft.jewels=[];$('wind').checked=false;showOptions()}
+$('wind').onchange=()=>showOptions()
 let demoVersion=0,demoFrame,demoModel
 function endDemo(){
  demoVersion++
@@ -788,39 +785,44 @@ function endDemo(){
  $('tryMotion').disabled=false
 }
 function selectedLook(){
- const eyes=draft.eyes.map(pair=>pair.slice()).sort((a,b)=>a[0]-b[0])
- return {...draft,eyes,blink:draft.motion&&$('blink').checked&&plausibleEyes(eyes)}
+ const on=draft.motion
+ return {...draft,hair:on&&$('wind').checked&&brush.some(Boolean)?maskString():'',
+   jewels:on?draft.jewels:[],contours:on?draft.contours:[],
+   blink:on&&$('blink').checked&&PortraitMotion.valid(draft.contours)}
+
 }
 $('styleBox').onclose=endDemo
 $('tryMotion').onclick=async()=>{
  if(demoModel){showOptions();return}
  const version=++demoVersion
  const look=selectedLook()
+ $('editor').disabled=true
  $('tryMotion').disabled=true
  $('tryMotion').textContent='Drawing the letters…'
  try{
    const model=await buildPortrait(photo,$('name').value.trim(),look)
    if(version!==demoVersion){model.atlas.close?.();return}
+   $('editor').disabled=false
    demoModel=model
    measureMusic()
    const canvas=$('motionSample'),p=canvas.getContext('2d')
    canvas.hidden=false
-   $('eyeA').hidden=$('eyeB').hidden=true
+   $('zones').hidden=true
    $('tryMotion').disabled=false
    $('tryMotion').textContent='Back to photo'
-   $('guide').textContent=look.blink?'Watch the eyes. If they look off, move the rings or turn blinking off.':'Your expression stays still while the camera moves.'
+   $('guide').textContent='Watch the hair and eyes. Return to the photo to adjust the motion.'
    const began=performance.now()
    function tick(now){
      if(version!==demoVersion)return
      const elapsed=(now-began)/1000
      p.fillStyle='#0e0a1b';p.fillRect(0,0,canvas.width,canvas.height)
      paintPortrait(2.16+elapsed%10,p,canvas.width,canvas.height,look,model.atlas,model.grid,model.lids,true)
-     if(look.blink&&elapsed>1.15)$('finish').disabled=false
+     if(elapsed>1.6&&$('finish').disabled){$('finish').disabled=false;$('finish').textContent='Create my gift'}
      demoFrame=requestAnimationFrame(tick)
    }
    demoFrame=requestAnimationFrame(tick)
  }catch{
-   if(version===demoVersion){endDemo();$('guide').textContent='Preview unavailable. Try again or turn off blinking.'}
+   if(version===demoVersion){showOptions();$('guide').textContent='Preview unavailable. Try again or choose Simple 3D.'}
  }
 }
 function showOptions(){
@@ -829,39 +831,26 @@ function showOptions(){
    $(id).setAttribute('aria-pressed',String(value))
  }
  $('sample').style.filter=draft.mono?'grayscale(1)':'none'
- $('blinkChoice').hidden=!draft.motion
- $('guide').textContent=draft.motion?'Soft lights drift around the portrait. Every face moves together.':'A slow camera move over a portrait made of tiny letters.'
- const requested=draft.motion&&$('blink').checked
- $('finish').disabled=requested
- $('tryMotion').disabled=requested&&!selectedLook().blink
- if($('tryMotion').disabled)$('guide').textContent='Move the rings onto two clear, open eyes or turn blinking off.'
- else if(requested)$('guide').textContent='Place both rings on the pupils, then preview the blink. Skip it for groups, glasses or profiles.'
- ;['eyeA','eyeB'].forEach((id,i)=>{
-   $(id).hidden=!draft.motion||!$('blink').checked
-   $(id).style.left=draft.eyes[i][0]*100+'%'
-   $(id).style.top=draft.eyes[i][1]*100+'%'
- })
+ $('editor').hidden=$('zones').hidden=!draft.motion
+ if(draft.motion&&!scan)detectPhoto()
+ const waiting=draft.motion&&scan?.pending
+ $('editor').disabled=!!waiting
+ $('finish').textContent=draft.motion?'Preview to continue':'Create my gift'
+ $('blink').disabled=!PortraitMotion.valid(draft.contours)
+ $('finish').disabled=draft.motion
+ $('tryMotion').disabled=!!waiting
+ for(const id of ['hair','erase','jewel'])$(id).setAttribute('aria-pressed',String(tool===id))
+ $('guide').textContent=!draft.motion?'A slow camera move over your letter portrait.':waiting?'Finding hair and open eyes on your device…':tool==='jewel'?'Drag from the top pin to a lower corner of each earring. Preview to check the swing.':"Brush over hair only. Mint shows the breeze. Preview before creating your gift."
+ $('detectInfo').textContent=waiting?'':scan?.failed?'Automatic detection unavailable. Brush the hair by hand. Blinking is off.':!scan?.data?.single?'No single clear face. Brush hair by hand. Blinking is off.':$('blink').disabled?'Eyes unclear. Blinking is off.':'Gold outlines mark the detected eyelids.'
+ if(draft.motion)overlay()
 }
 for(const [id,field,val] of [['colour','mono',false],['mono','mono',true],['still','motion',false],['motion','motion',true]]){
- $(id).onclick=()=>{draft[field]=val;showOptions()}
+ $(id).onclick=()=>{
+   draft[field]=val
+   if(draft.motion&&scan?.data&&!draft.scanned)applyScan()
+   else showOptions()
+ }
 }
-;['eyeA','eyeB'].forEach((id,i)=>{
- const marker=$(id)
- function move(x,y){
-   draft.eyes[i]=[Math.min(.98,Math.max(.02,x)),Math.min(.98,Math.max(.02,y))]
-   showOptions()
- }
- marker.onpointerdown=e=>marker.setPointerCapture(e.pointerId)
- marker.onpointermove=e=>{
-   if(!marker.hasPointerCapture(e.pointerId))return
-   const r=$('align').getBoundingClientRect()
-   move((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)
- }
- marker.onkeydown=e=>{
-   const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]
-   if(delta){e.preventDefault();move(draft.eyes[i][0]+delta[0]/96,draft.eyes[i][1]+delta[1]/120)}
- }
-})
 $('blink').onchange=showOptions
 $('addPhoto').onclick=()=>{$('missing').close();$('file').click()}
 $('later').onclick=()=>$('missing').close()
@@ -878,11 +867,15 @@ $('builder').onsubmit=async e=>{
  stopClip();quiet()
  await $('thumb').decode()
  draft=structuredClone(style)
- if($('sample').src!==$('thumb').src){draft.eyes=locateEyes();draft.blink=false}
+ draft.jewels=draft.jewels||[]
+ draft.contours=draft.contours||[]
+ brush=PortraitMotion.field(draft.hair)
+ $('wind').checked=!!draft.hair
+ tool='hair'
  $('sample').src=$('thumb').src
  $('sparkle').checked=style.chimes
  $('blink').checked=!!draft.blink
- showOptions()
+ if(draft.motion&&scan?.data&&!draft.scanned)applyScan();else showOptions()
  $('styleBox').showModal()
 }
 $('finish').onclick=async()=>{
