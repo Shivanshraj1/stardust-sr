@@ -134,6 +134,10 @@ dialog button.secondary{border:0;background:none;color:#efc1dc}
 #shareText{white-space:pre-line;overflow-wrap:anywhere;font-size:14px}
 #shareVideo,#sendVideo{color:#ffcae1;border-color:#ffb1cd88}
 #frameLook{color:#ffc6da}
+#soundTap{position:fixed;right:4%;top:24px;z-index:8;font-size:14px}
+#linkInfo{width:100%;color:#ffd1e4;font-size:14px}
+#styleBox .exportChoice{margin:10px auto}
+#styleBox .note{font-size:13px}
 </style>
 <canvas></canvas><div id="curtain" aria-hidden="true"><svg viewBox="0 0 156 103"><path pathLength="1" d="M78 3 Q80 46 116 51 Q80 55 78 97 Q75 55 40 51 Q75 46 78 3Z"/><ellipse pathLength="1" cx="78" cy="52" rx="74" ry="16" transform="rotate(-23 78 52)"/><path pathLength="1" d="M39 13v16m-8-8h16M123 65v22m-11-11h22"/></svg><strong>Stardust</strong><small>by SR</small></div>
 <header><a href="https://github.com/Shivanshraj1" target="_blank" rel="noopener noreferrer" aria-label="Visit SR on GitHub" title="Shivansh Rajput on GitHub">SR<span>↗</span></a></header>
@@ -155,9 +159,9 @@ dialog button.secondary{border:0;background:none;color:#efc1dc}
 <div class="tools"><button type="button" id="prev">−0.1s</button><button type="button" id="listen">Play clip</button><button type="button" id="next">+0.1s</button><button type="button" id="clear">Remove</button></div></div>
 <p class="note">Drag to hear your selection. Send the film to include your own audio. Gift links can play the built-in tracks.</p></details>
 
-<button class="primary" id="create">Generate secret code　→</button></form>
-<div id="links" hidden><span id="frameLook"></span><button id="restyle">Change style</button><button id="shareVideo">Share with your loved ones</button><div style="width:100%">Secret code　<output id="code"></output></div><button id="copycode">Copy code</button><button id="copy">Copy link</button><button id="share">Share link</button><button id="preview">Preview gift</button><label class="exportChoice"><input type="checkbox" checked id="creatorName">Show name in download</label><button id="download">Download film</button><button id="short">Portrait only</button></div>
-<p class="note">Only use photos you can share. The link carries a small encrypted portrait. Send the code separately and keep both private.</p></section></main>
+<button class="primary" id="create">Create a surprise</button></form>
+<div id="links" hidden><span id="frameLook"></span><button id="restyle">Change style</button><button id="shareVideo">Share with your loved ones</button><span id="linkInfo"></span><div id="lockInfo" style="width:100%">Secret code　<output id="code"></output></div><button id="copycode">Copy code</button><button id="copy">Copy link</button><button id="share">Share link</button><button id="preview">Preview gift</button><label class="exportChoice"><input type="checkbox" checked id="creatorName">Show name in download</label><button id="download">Download film</button><button id="short">Portrait only</button></div>
+<p class="note">Only use photos you can share. Anyone with the link can view the gift unless you add a code.</p></section></main>
 <main id="gate" hidden>
 <svg id="bow" viewBox="0 0 240 154" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
  <defs>
@@ -199,9 +203,9 @@ dialog button.secondary{border:0;background:none;color:#efc1dc}
  </g>
 </svg>
 
-<small>JUST FOR YOU</small><h1>A little <em>secret</em></h1><form id="unlock"><input id="secret" autocapitalize="off" spellcheck="false" placeholder="Enter secret code" aria-label="Enter secret code" required autocomplete="off"><button class="primary">Untie the ribbon</button><p id="error" role="alert">Enter the code sent with your link</p></form></main>
+<small>JUST FOR YOU</small><h1>A little <em>secret</em></h1><p id="giftState" hidden>Unwrapping your surprise…</p><button id="retryGift" hidden>Try again</button><form id="unlock"><input id="secret" autocapitalize="off" spellcheck="false" placeholder="Enter secret code" aria-label="Enter secret code" required autocomplete="off"><button class="primary">Untie the ribbon</button><p id="error" role="alert">Enter the code sent with your link</p></form></main>
 <div class="bar" id="bar" hidden><label class="exportChoice"><input type="checkbox" checked id="showName">Show name in download</label><button id="again">Replay</button><button id="save">Download film</button><button id="shortEnd">Portrait only</button><button id="sendVideo">Share film</button><button id="send">Copy link</button><a href="./" id="new">Make yours</a></div>
-<div id="status" role="status"></div>
+<button id="soundTap" hidden>♫ Tap for sound</button><div id="status" role="status"></div>
 <dialog id="missing" aria-labelledby="need">
 <h2 id="need">One little thing…</h2><p id="reminder"></p><button class="primary" id="addPhoto">Pick their picture</button><button class="secondary" id="later">Maybe later</button></dialog>
 <dialog id="styleBox" aria-labelledby="chooseStyle">
@@ -209,8 +213,10 @@ dialog button.secondary{border:0;background:none;color:#efc1dc}
 <div class="pair"><button id="colour" aria-pressed="true">Colour</button><button id="mono" aria-pressed="false">Black &amp; white</button></div>
 <div class="pair"><button id="still" aria-pressed="true">Simple 3D</button><button id="motion" aria-pressed="false">Animated</button></div>
 <div id="align"><img id="sample" alt="Your portrait crop" draggable="false"><button id="eyeA" aria-label="First eye position" hidden></button><button id="eyeB" aria-label="Second eye position" hidden></button></div>
-<p id="guide"></p>
+<label class="exportChoice" id="blinkChoice" hidden><input id="blink" type="checkbox">Add a gentle blink</label><p id="guide"></p>
 <label class="exportChoice"><input type="checkbox" id="sparkle" checked>Soft chimes for the opening</label>
+<label class="exportChoice"><input id="locked" type="checkbox">Require a secret code</label>
+<p class="note">Creating a link stores the encrypted portrait and settings. Leave the code off to unwrap automatically.</p>
 <button id="finish" class="primary">Create my gift</button><button class="secondary" id="cancelStyle">Back</button></dialog>
 <dialog id="sharing" aria-labelledby="shareHeading"><h2 id="shareHeading">Made for them</h2><p id="shareText"></p>
 <button class="primary" id="nativeShare">Share video</button><button id="caption">Copy message</button> <button id="localSave">Save video</button>

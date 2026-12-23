@@ -24,11 +24,11 @@ It starts with their name. A few letters gather into a heart, drift through a ga
 
 ### For the person you just thought of
 
-Type their name, pick that photo and keep their smile near the centre. Preview it once, then send them the link. Save the secret code for a second message. Keep the entire link, including the part after the hash. Anyone with both can open the gift.
+Type their name, pick that photo and keep their smile near the centre. Preview it once, then send the short link. The ribbon opens automatically. Anyone you forward it to can watch. For a little mystery, tick **Require a secret code** before creating the gift and send the code separately.
 
 If the two of you have a song, find the line they’d recognise in a heartbeat. The clip starts when the portrait appears. Save the full sequence or just the portrait, with or without the name. Keep the tab active while it records. The browser chooses MP4 or WebM. The WebCodecs path renders 1080 × 1920 at 30 frames per second. Devices using live recording depend on browser and hardware performance.
 
-**Make it move.** Choose Colour or Black & White, then Simple 3D or Animated. Drag the circles over the pupils for blinks. The breeze moves dark outer letters, so a close-up with a simple background works best. Both effects use local image estimates and work without a song.
+**Make it move.** Choose Colour or Black & White, then Simple 3D or Animated. Animated keeps the face together while a breeze moves the outermost letters. For a front-facing photo, switch on the optional blink and align the circles over the pupils. Leave it off for a profile, glasses or closed eyes. Both effects use local image estimates and work without a song.
 
 **Pick a soundtrack.** Try Shaam, Purani Yaadein or Nachde, or load a song of your own. Drag the waveform to hear a different passage. For silence, leave the music empty and turn off the opening chimes.
 
@@ -38,7 +38,9 @@ If the two of you have a song, find the line they’d recognise in a heartbeat. 
 <summary><strong>What travels with the link?</strong></summary>
 
 
-The browser crops the photo to 96 × 120 pixels and encrypts it together with the name. The result lives in the URL fragment. The original photo and uploaded music stay on your device. Links remember the look, eye positions, opening chimes and any built-in instrumental you picked. To include your own song, share the film itself. The name is visible in the secret code. There is no account, recovery service or remote delete button.
+The studio samples a 288 × 360 crop into 103,680 letters. Creating a link stores an encrypted copy of the crop, name and settings. The opening key stays in the URL fragment for automatic gifts. Locked gifts use the code instead. Keep the whole link private. Anyone with the link can forward it, and a locked code includes the name.
+
+Uploads of personal music stay on your device. Share the actual film to include that audio. Gift links carry the selection for built-in music. There is no automatic expiry or remote delete button.
 
 </details>
 
@@ -62,7 +64,7 @@ Open [localhost:8000](http://localhost:8000). The studio uses Canvas 2D, Web Aud
 | [public/favicon.svg](public/favicon.svg) | Original star and orbit mark |
 | [docs](docs) | Studio screenshot and frames from the animation |
 
-Run `node --test` to check the static release. To deploy on Vercel, import the repository as a static project with the root unchanged. [vercel.json](vercel.json) selects the public directory. No build step or environment variables are needed.
+Run `node --test` to check the static release. To deploy on Vercel, import the repository as a static project with the root unchanged. [vercel.json](vercel.json) selects the public directory. The hosted studio routes gift storage to the Stardust worker. For your own deployment, bind a private R2 bucket as BUCKET, route /api/gifts/* to the handler in [server/gifts.mjs](server/gifts.mjs), and update the rewrite in vercel.json. Static-only local previews can render and save films without storing a link.
 
 Code and original artwork are available under the [MIT license](LICENSE). [Playfair Display](public/OFL.txt) retains its SIL Open Font License. The music is excluded from the MIT license. Please use photos and songs you have permission to share.
 

@@ -87,3 +87,20 @@ test('the export writer can package video with and without audio', async () => {
     assert.equal((await file.text()).includes('OpusHead'), audio)
   }
 })
+
+test('gift storage accepts encrypted text once and does not list gifts', async()=>{
+  const {gift}=await import('../server/gifts.mjs')
+  const map=new Map()
+  const bucket={
+    async put(key,data){if(map.has(key))return null;map.set(key,data);return true},
+    async get(key){return map.has(key)?{body:map.get(key)}:null}
+  }
+  const call=(id,body)=>gift(new Request('https://studio.test/api/gifts/'+id,
+    body?{method:'PUT',body,headers:{'content-length':String(body.length)}}:{}),bucket)
+  const id='a'.repeat(40),data='B'.repeat(2500)
+  assert.equal((await call('')).status,404)
+  assert.equal((await call(id,'<html>')).status,400)
+  assert.equal((await call(id,data)).status,201)
+  assert.equal((await call(id,data)).status,409)
+  assert.equal(await (await call(id)).text(),data)
+})

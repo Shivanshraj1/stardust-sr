@@ -100,7 +100,7 @@ function title(s, y, alpha) {
 }
 let noName=false,opening=8
 let style={mono:false,motion:false,eyes:[[.34,.43],[.66,.43]],chimes:true}
-let draft, atlas, closedEyes, strips=[], musicEnergy=[], beats=[]
+let draft, atlas, lids=[], wisps=[], musicEnergy=[], beats=[]
 function measureMusic(){
  musicEnergy=[];beats=[]
  if(!buffer)return
@@ -117,40 +117,55 @@ function measureMusic(){
    beats.push(best/30)
  }
 }
+// One continuous texture for the whole face. Only loose outer letters move
+// independently. The 3x3 glyph tiles are used only while assembling the image.
 function finale(t){
  const k=ease(t/1.65),leave=ease((t-12.65)/2.26),scatter=1-k+leave
- const size=Math.min(W*.9/96,H*.71/144)*(1+.025*Math.sin(t*.53))
+ const size=Math.min(W*.9/96,H*.71/120)*(1+.016*Math.sin(t*.53))
  const amp=musicEnergy[Math.floor(t*30)]||0
- const blink=style.motion?Math.max(0,...(beats.length?beats:[2.7,6.8,10.6]).map(b=>
-  ease((t-b+.145)/.145)*(1-ease((t-b-.034)/.245)))):0
- const lean=.035*Math.sin(t*.51),wind=(1+.35*amp)*Math.sin(t*1.72)
+ const beat=(beats.length?beats:[2.7,6.8,10.6])
+ const blink=style.motion&&style.blink?Math.max(...beat.map(b=>
+   ease((t-b+.125)/.125)*(1-ease((t-b-.024)/.196)))):0
  g.save()
- g.translate(W/2,H*.435)
- g.scale(size,size*1.2)
+ g.translate(W*.5+size*.42*Math.sin(t*.38),H*.435+size*.26*Math.cos(t*.72))
+ g.scale(size,size)
+ g.imageSmoothingEnabled=true
+ g.imageSmoothingQuality='medium'
  if(scatter===0){
-   // Batch adjacent glyphs into strips between the two particle transitions.
-   for(const [x,y,w,h,hair,eye] of strips){
-     const z=1+lean*(x+w/2)/48
-     const sway=hair*(wind+Math.sin(y*.13+t*2.1)*.6)*2.4
-     const lift=hair*Math.cos(t*1.65+y*.06)*.66
-     const sx=(x+48)*12,sy=(y+60)*12
-     const shut=blink*eye
-     if(shut<1){
-       g.globalAlpha=1-shut
-       g.drawImage(atlas,sx,sy,w*12,h*12,x+sway,(y+lift)*z,w+.036,h*z+.04)
+   g.drawImage(atlas,-48,-60,96,120)
+   if(blink>.001){
+     for(const lid of lids){
+       g.save()
+       g.translate(lid.x,lid.y)
+       g.rotate(lid.angle)
+       g.scale(lid.span,lid.span)
+       // A descending curved edge covers the pupil. Surrounding pixels never move.
+       const y=-.114+.19*blink
+       g.beginPath()
+       g.moveTo(-.247,0)
+       g.quadraticCurveTo(0,-.222,.247,0)
+       g.quadraticCurveTo(0,y*2,-.247,0)
+       g.closePath()
+       g.clip()
+       g.globalAlpha=Math.min(1,blink*3)
+       g.drawImage(lid.patch,-.25,-.12,.5,.24)
+       g.restore()
      }
-     if(shut>0){
-       g.globalAlpha=shut
-       g.drawImage(closedEyes,sx,sy,w*12,h*12,x+sway,(y+lift)*z,w+.036,h*z+.04)
+   }
+   if(style.motion){
+     const strength=(.75+.22*amp)*Math.sin(t*1.48)
+     for(const [x,y,sx,sy,weight] of wisps){
+       const sway=weight*(strength+.4*Math.sin(y*.095+t*1.6))
+       g.globalAlpha=.42*weight
+       g.drawImage(atlas,sx,sy,8,8,x+sway,y+.12*sway,1/3,1/3)
      }
      g.globalAlpha=1
    }
  }else if(leave<1){
-   for(const [x,y,sx,sy,ox,oy,hair] of grid){
-     const sway=style.motion?hair*(wind+Math.sin(y*.13+t*2.1)*.6)*2.4:0
-     const u=x*(1-scatter)+ox*W/size*scatter+sway
-     const v=y*(1-scatter)+oy*H/(size*1.2)*scatter
-     g.drawImage(atlas,sx,sy,12,12,u-.5,v*(1+lean*x/48)-.5,1.04,1.04)
+   for(const [x,y,sx,sy,ox,oy] of grid){
+     const u=x*(1-scatter)+ox*W/size*scatter
+     const v=y*(1-scatter)+oy*H/size*scatter
+     g.drawImage(atlas,sx,sy,24,24,u-.5,v-.5,1.01,1.01)
    }
  }
  g.restore()
@@ -174,7 +189,7 @@ function renderScene(now){
  let t=start===null?-1:(now-start)/1000
  sky(now/1000)
  if(t<0){
-   if($('gate').inert)return
+   if($('gate').inert||!$('gate').hidden)return
    if($('bar').hidden) idle(now/1000)
    else {
      closingSky(now/1000, 1)
@@ -191,7 +206,7 @@ function renderScene(now){
    if(phase>12.3)closingSky(now/1000, ease((phase-12.3)/1.1))
    finale(phase)
  }
- if(phase>=15){start=null;stopClip();if(rec?.state==="recording")rec.stop();$('bar').hidden=false;$('gate').hidden=true}
+ if(phase>=15){$('soundTap').hidden=true;start=null;stopClip();if(rec?.state==="recording")rec.stop();$('bar').hidden=false;$('gate').hidden=true}
 }
 let ctx,dest,buffer,source,raf,peaks=[],loadId=0
 const lounge=new Audio('lounge.mp3'),ambient=$('ambient'),seek=$('offset')
@@ -239,11 +254,11 @@ function stopClip(){
  if(source){source.onended=null;source.stop();source.disconnect();source=null}
  $('listen').textContent='Play clip'
 }
-function audioAt(offset,audition=false,delay=0){
+function audioAt(offset,audition=false,delay=0,limit=15){
  quiet();stopClip()
  if(!buffer)return
  initAudio()
- const seconds=Math.min(15,buffer.duration-offset),at=ctx.currentTime+delay+.005
+ const seconds=Math.min(limit,buffer.duration-offset),at=ctx.currentTime+delay+.005
  let node=source=ctx.createBufferSource(),gain=ctx.createGain()
  node.buffer=buffer;node.connect(gain);gain.connect(ctx.destination);gain.connect(dest)
  const ramp=Math.min(.86,seconds*.2)
@@ -280,7 +295,7 @@ function trackData(name){
 async function warmUp(){
  if(!style.chimes&&!buffer&&!style.track)return
  try{
-   await initAudio()
+   initAudio().catch(()=>{})
    await Promise.all([
      style.chimes?trackData('dawn'):null,
      style.track?trackData(style.track).then(song=>{
@@ -291,17 +306,18 @@ async function warmUp(){
    ])
  }catch{msg('Music unavailable. You can still watch the film.')}
 }
-function openingAudio(data,at){
+function openingAudio(data,at,elapsed=0){
+ if(elapsed>=8.4)return
  const gain=ctx.createGain(),node=ctx.createBufferSource()
  introSource=node
  node.buffer=data
  node.connect(gain);gain.connect(ctx.destination);gain.connect(dest)
  gain.gain.setValueAtTime(0,at)
- gain.gain.linearRampToValueAtTime(.42,at+.7)
- gain.gain.setValueAtTime(.42,at+6.6)
- gain.gain.linearRampToValueAtTime(0,at+8.45)
+ gain.gain.linearRampToValueAtTime(.42,at+Math.min(.7,(8.45-elapsed)*.25))
+ gain.gain.setValueAtTime(.42,at+Math.max(.001,6.6-elapsed))
+ gain.gain.linearRampToValueAtTime(0,at+8.45-elapsed)
  node.playbackRate.value=.86
- node.start(at,0,7.45)
+ node.start(at,elapsed*.86,7.45-elapsed*.86)
 }
 function trim(value){
  stopClip()
@@ -457,13 +473,14 @@ async function play(save=false,short=false,share=false){
  $('bar').hidden=true;$('make').hidden=true;ambient.hidden=true;nameShape();window.scrollTo(0,0)
  audioAt(+seek.value,false,opening)
  if(chime)openingAudio(chime,ctx.currentTime+.005)
+ $('soundTap').hidden=save||(!buffer&&!chime)||ctx?.state==='running' 
  start=performance.now()
 }
 function openGate(){quiet();stopClip();ambient.hidden=true;window.scrollTo(0,0);
  $('make').hidden=true;$('gate').hidden=false;$('gate').classList.remove('open');$('secret').value=''
 }
 let code='',sealed='',busy=false
-const encode=b=>btoa(String.fromCharCode(...b)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
+const encode=b=>{let str='';for(let i=0;i<b.length;i+=8192)str+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(str).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')}
 const decode=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))
 const random=n=>crypto.getRandomValues(new Uint8Array(n))
 const bytes=s=>new TextEncoder().encode(s)
@@ -471,16 +488,95 @@ async function key(secret,salt){
  let raw=await crypto.subtle.importKey('raw',bytes(secret),'PBKDF2',false,['deriveKey'])
  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},raw,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
 }
+let instant=false
+async function endpoint(token){
+ const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes('stardust/v1/'+token)))
+ return '/api/gifts/'+Array.from(digest.slice(0,20),v=>v.toString(16).padStart(2,'0')).join('')
+}
+async function storage(token,body){
+ const r=await fetch(await endpoint(token),{
+   method:body?'PUT':'GET',body,cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(15000)
+ })
+ if(!r.ok)throw Error('Storage unavailable')
+ const data=await r.text()
+ if(body?data!=='Saved':!/^[A-Za-z0-9_-]{128,196608}$/.test(data))throw Error('Unknown gift')
+ return data
+}
 async function generate(){
- const words=['MOONLIGHT','ROSE','WISH','SKY','BLOOM','STAR','DREAM','GLOW']
- const stem=Array.from(person.toUpperCase().replace(/[^\p{L}\p{M}\p{N}]/gu,'')).slice(0,20).join('')||'LOVE'
- const word=words[random(1)[0]%8]
- const suffix=Array.from(random(10),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')
- code=stem+word+suffix
- let salt=random(16),iv=random(12),payload=bytes(JSON.stringify([person,photo,style]))
- let ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await key(code,salt),payload)
- link=location.href.split('#')[0]+'#star='+encode(new Uint8Array([...salt,...iv,...new Uint8Array(ct)]))
- $('code').textContent=stem+'-'+word+'-'+suffix
+ instant=!$('locked').checked
+ code='';link=''
+ const token=encode(random(16))
+ if(!instant){
+   const stem=Array.from(person.toUpperCase().replace(/[^\p{L}\p{M}\p{N}]/gu,'')).slice(0,20).join('')||'LOVE'
+   const suffix=Array.from(random(10),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')
+   code=stem+'STAR'+suffix
+   $('code').textContent=stem+'-STAR-'+suffix
+ }
+ const salt=random(16),iv=random(12)
+ const data=bytes(JSON.stringify([person,photo,style]))
+ const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await key(instant?token:code,salt),data)
+ $('lockInfo').hidden=instant
+ $('copycode').hidden=instant
+ $('linkInfo').textContent=instant?'Anyone with the link can open this gift.':'Send the code separately.'
+ try{
+   await storage(token,encode(new Uint8Array([...salt,...iv,...new Uint8Array(ct)])))
+   link=location.origin+'/#'+(instant?'':'lock-')+token
+ }catch{
+   $('linkInfo').textContent='Link unavailable. Try creating it again or share the film directly.'
+ }
+ for(const id of ['copy','share','send','copycode'])$(id).disabled=!link
+}
+function restore(plain){
+ const [name,image,opts]=JSON.parse(new TextDecoder().decode(plain))
+ if(typeof name!=='string'||!name.trim()||name.length>30||typeof image!=='string'||!image.startsWith('data:image/jpeg;base64,'))throw Error()
+ person=name;photo=image
+ if(opts){
+   if(!Array.isArray(opts.eyes)||opts.eyes.length!==2||!opts.eyes.every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(v=>Number.isFinite(v)&&v>=0&&v<=1)))throw Error()
+   style={mono:!!opts.mono,motion:!!opts.motion,blink:!!opts.blink,eyes:opts.eyes,chimes:!!opts.chimes,track:tracks.includes(opts.track)?opts.track:'',offset:Number(opts.offset)||0}
+ }else style.chimes=false
+}
+async function reveal(){
+ $('secret').blur()
+ await Promise.all([untieRibbon(),warmUp()])
+ await play()
+}
+async function receive(token,locked){
+ instant=!locked
+ link=location.href
+ openGate()
+ $('unlock').hidden=true
+ $('giftState').hidden=false
+ try{
+   sealed=await storage(token)
+   if(locked){
+     $('giftState').hidden=true
+     $('unlock').hidden=false
+     return
+   }
+   const data=decode(sealed)
+   restore(await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(16,28)},await key(token,data.slice(0,16)),data.slice(28)))
+   await prepare()
+   $('giftState').hidden=true
+   await reveal()
+ }catch{
+   $('giftState').textContent='This gift could not be opened. Check the link or try again.'
+   $('retryGift').hidden=false
+ }
+}
+$('retryGift').onclick=()=>location.reload()
+$('soundTap').onclick=async()=>{
+ try{
+   await initAudio()
+   $('soundTap').hidden=true
+   if(start!==null){
+     const elapsed=(performance.now()-start)/1000
+     stopClip()
+     if(elapsed<opening){
+       audioAt(+seek.value,false,opening-elapsed)
+       if(style.chimes)openingAudio(await trackData('dawn'),ctx.currentTime,elapsed)
+     }else if(buffer&&elapsed<opening+15)audioAt(+seek.value+elapsed-opening,false,0,opening+15-elapsed)
+   }
+ }catch{msg('Tap replay to try sound again.')}
 }
 async function unlock(){
  if(busy||start!==null)return
@@ -491,14 +587,7 @@ async function unlock(){
  if(sealed){
  let data=decode(sealed),iv=data.slice(16,28)
  let plain=await crypto.subtle.decrypt({name:'AES-GCM',iv},await key(guess,data.slice(0,16)),data.slice(28))
- const payload=JSON.parse(new TextDecoder().decode(plain))
- ;[person,photo]=payload
- if(payload[2]){
-   const opts=payload[2]
-   if(!Array.isArray(opts.eyes)||opts.eyes.length!==2||!opts.eyes.every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(v=>Number.isFinite(v)&&v>=0&&v<=1)))throw Error()
-   style={mono:!!opts.mono,motion:!!opts.motion,eyes:opts.eyes,chimes:!!opts.chimes,track:tracks.includes(opts.track)?opts.track:'',offset:Number(opts.offset)||0}
- }else style.chimes=false
- if(typeof person!=='string'||!person.trim()||person.length>30||!photo.startsWith('data:image/jpeg;base64,'))throw Error()
+ restore(plain)
  await prepare()
  }else if(code?guess!==code:$('secret').value.trim().toLowerCase()!==person.toLowerCase())throw Error()
  $('secret').blur()
@@ -514,69 +603,68 @@ $('short').onclick=$('shortEnd').onclick=()=>play(true,true)
 $('showName').onchange=()=>$('creatorName').checked=$('showName').checked
 $('creatorName').onchange=()=>$('showName').checked=$('creatorName').checked
 $('again').onclick=()=>play();$('save').onclick=()=>play(true)
-const copy=async()=>{try{await navigator.clipboard.writeText(link);msg('Link copied · send the code separately')}catch{prompt('Copy your link',link)}}
+const copy=async()=>{try{await navigator.clipboard.writeText(link);msg(instant?'Link copied · opens without a code':'Link copied · send the code separately')}catch{prompt('Copy your link',link)}}
 $('copy').onclick=$('send').onclick=copy
 $('share').onclick=()=>navigator.share?navigator.share({title:'A little secret',url:link}).catch(()=>{}):copy()
 const read=async src=>{let im=new Image;im.src=src;await im.decode();return im}
 async function prepare(){
- const im=await read(!sealed&&$('thumb').src||photo), c=surface(96,120),p=c.getContext('2d')
- p.drawImage(im,0,0,96,120)
- const d=p.getImageData(0,0,96,120).data
- const chars=Array.from(person.toUpperCase().replace(/\s/g,''))
+ const im=await read(photo), c=surface(288,360),p=c.getContext('2d')
+ p.drawImage(im,0,0,288,360)
+ const d=p.getImageData(0,0,288,360).data
+ const letters=person.toUpperCase().replace(/\s/g,'')
+ const chars=typeof Intl.Segmenter==='function'?Array.from(new Intl.Segmenter().segment(letters),v=>v.segment):Array.from(letters)
  const [[ax,ay],[bx,by]]=style.eyes
- const sep=Math.max(.11,Math.hypot(ax-bx,(ay-by)*1.25))
- const tilt=Math.atan2((by-ay)*1.25,bx-ax)
+ const span=Math.hypot((bx-ax)*96,(by-ay)*120)
+ const angle=Math.atan2((by-ay)*120,(bx-ax)*96)
  atlas?.close?.()
- closedEyes?.close?.()
- grid=[];strips=[]
- atlas=surface(1152,1440);const a=atlas.getContext('2d')
- a.font='bold 14px monospace';a.textAlign='center';a.textBaseline='middle'
- for(let i=0;i<11520;i++){
-   const x=i%96,y=i/96|0,j=i*4,u=(x+.5)/96,v=(y+.5)/120
-   const light=(.299*d[j]+.587*d[j+1]+.114*d[j+2])
-   const rgb=[0,1,2].map(n=>Math.min(255,Math.round((style.mono?light:d[j+n])*1.12)))
-   a.fillStyle='rgb('+rgb.join(',')+')'
-   a.fillText(chars[i%chars.length],x*12+6,y*12+6)
-   let eye=0,lid=y
-   for(const [ex,ey] of style.eyes){
-     const dx=(u-ex)/sep,dy=(v-ey)*1.25/sep
-     const h=dx*Math.cos(tilt)+dy*Math.sin(tilt),k=dy*Math.cos(tilt)-dx*Math.sin(tilt)
-     const r=Math.hypot(h/.30,k/.147)
-     if(r<1){
-       eye=ease((1-r)*4)
-       const lash=Math.abs(k-.04+.65*h*h)<.56/(96*sep)
-       lid=Math.max(0,Math.min(119,Math.round(lash?ey*120-.5:y-(k+.152)*sep*96)))
+ grid=[];wisps=[];lids=[]
+ const sheet=surface(2304,2880),a=sheet.getContext('2d')
+ a.font='bold 10px monospace';a.textAlign='center';a.textBaseline='middle'
+ const colour=(j,boost=1.19)=>{
+   const l=.299*d[j]+.587*d[j+1]+.114*d[j+2]
+   const value=n=>Math.min(255,Math.round((style.mono?l:d[j+n])*boost))
+   return 'rgb('+value(0)+','+value(1)+','+value(2)+')'
+ }
+ for(let y=0;y<360;y++){
+   for(let x=0;x<288;x++){
+     const i=y*288+x,j=4*i
+     a.fillStyle=colour(j)
+     a.fillText(chars[(x+y)%chars.length],x*8+4,y*8+4,8)
+     const edge=Math.abs(x/288-(ax+bx)/2)
+     if(style.motion&&edge>Math.max(.34,(bx-ax)*1.05)&&y>25&&y<305&&d[j+1]<95&&i%5===0){
+       wisps.push([x/3-48,y/3-60,x*8,y*8,ease((edge-.34)/.15)])
      }
    }
-   // Estimate loose hair from dark outer pixels, away from the eye line.
-   const edge=ease((Math.abs(u-(ax+bx)/2)/sep-.73)*3)
-   const hair=(1-ease((light-52)/90))*Math.max(edge,.45*ease((Math.min(ay,by)-v-.12)*10))*
-     Math.min(1,Math.min(u,1-u)*24)*ease((.95-v)*8)
-   grid.push([x-47.5,y-59.5,x*12,y*12,rand()-.5,rand()-.5,hair,eye,lid*12])
+   if(y%90===89)await new Promise(resolve=>setTimeout(resolve,0))
  }
- atlas=typeof createImageBitmap==="function"?await createImageBitmap(atlas):await read(atlas.toDataURL())
- const closed=surface(1152,1440),cp=closed.getContext('2d')
- if(style.motion){
-   for(const [x,y,sx,sy,ox,oy,hair,eye,lid] of grid){
-     if(!eye)continue
-     cp.drawImage(atlas,sx,lid,12,12,sx,sy,12,12)
-   }
-   closedEyes=typeof createImageBitmap==="function"?await createImageBitmap(closed):await read(closed.toDataURL())
+ for(let i=0;i<11520;i++){
+   const x=i%96,y=i/96|0
+   grid.push([x-47.5,y-59.5,x*24,y*24,rand()-.5,rand()-.5])
  }
- for(let col=0;col<96;col++){
-   for(let row=0;row<120;){
-     const cell=grid[96*row+col]
-     let h=1
-     if(!style.motion)h=120
-     else if(!cell[7]){
-       while(row+h<120){
-         const next=grid[(row+h)*96+col]
-         if(next[7]||Math.abs(next[6]-cell[6])>.10||(cell[6]>.05&&h>=4))break
-         h++
+ atlas=typeof createImageBitmap==='function'?await createImageBitmap(sheet):await read(sheet.toDataURL())
+ if(style.motion&&style.blink&&span>9&&span<57){
+   for(const [ex,ey] of style.eyes){
+     const patch=surface(288,144),q=patch.getContext('2d')
+     q.font='bold 10px monospace';q.textAlign='center';q.textBaseline='middle'
+     for(let col=0;col<36;col++){
+       const dx=(col/36-.5)*span*.5
+       const sample=(k)=>{
+         const x=Math.round(288*ex+3*(dx*Math.cos(angle)-k*span*Math.sin(angle)))
+         const y=Math.round(360*ey+3*(dx*Math.sin(angle)+k*span*Math.cos(angle)))
+         return (Math.max(0,Math.min(359,y))*288+Math.max(0,Math.min(287,x)))*4
+       }
+       const upper=sample(-.122),lower=sample(.135)
+       const skin=upper
+       for(let row=0;row<18;row++){
+         const side=Math.abs(dx/(span*.25))
+         const lash=Math.abs(row-9-4.45*(1-side**2))<1
+         const shade=lash?.27:.86+.30*row/18
+         q.globalAlpha=ease((1-side)*3)*ease(row/4)
+         q.fillStyle=colour(row>14?lower:skin,shade)
+         q.fillText(chars[(row+col)%chars.length],col*8+4,row*8+4,8)
        }
      }
-     strips.push([col-48,row-60,1,h,style.motion?cell[6]:0,cell[7]])
-     row+=h
+     lids.push({x:ex*96-48,y:ey*120-60,span,angle,patch})
    }
  }
 }
@@ -587,8 +675,9 @@ $('file').onchange=async e=>{
  try{let im=await read(url),c=document.createElement('canvas');c.width=288;c.height=360;let s=Math.min(im.width/96,im.height/120)
  c.getContext('2d').drawImage(im,(im.width-s*96)/2,(im.height-s*120)/2,s*96,s*120,0,0,288,360)
  $('thumb').src=c.toDataURL('image/jpeg',.92)
- const small=surface(96,120);small.getContext('2d').drawImage(c,0,0,96,120)
- photo=small.toDataURL('image/jpeg',.88);$('pick').textContent='Cute pick! Try another?'
+ photo=$('thumb').src
+ if(photo.length>132000)photo=c.toDataURL('image/jpeg',.78)
+ ;$('pick').textContent='Cute pick! Try another?'
  }catch{msg('Choose a readable JPEG, PNG or WebP')}finally{URL.revokeObjectURL(url)}
 }
 function locateEyes(){
@@ -614,9 +703,10 @@ function showOptions(){
    $(id).setAttribute('aria-pressed',String(value))
  }
  $('sample').style.filter=draft.mono?'grayscale(1)':'none'
- $('guide').textContent=draft.motion?'Drag each circle onto a pupil for gentle blinks and a breeze. Best with a close-up.':'A slow turn in depth, made entirely from their letters.'
+ $('blinkChoice').hidden=!draft.motion
+ $('guide').textContent=draft.motion?($('blink').checked?'Place each ring on a pupil. Leave blinking off for glasses, profiles or closed eyes.':'A gentle breeze at the edges keeps their expression intact.'):'A slow camera move over a portrait made of tiny letters.'
  ;['eyeA','eyeB'].forEach((id,i)=>{
-   $(id).hidden=!draft.motion
+   $(id).hidden=!draft.motion||!$('blink').checked
    $(id).style.left=draft.eyes[i][0]*100+'%'
    $(id).style.top=draft.eyes[i][1]*100+'%'
  })
@@ -641,6 +731,7 @@ for(const [id,field,val] of [['colour','mono',false],['mono','mono',true],['stil
    if(delta){e.preventDefault();move(draft.eyes[i][0]+delta[0]/96,draft.eyes[i][1]+delta[1]/120)}
  }
 })
+$('blink').onchange=showOptions
 $('addPhoto').onclick=()=>{$('missing').close();$('file').click()}
 $('later').onclick=()=>$('missing').close()
 $('cancelStyle').onclick=()=>$('styleBox').close()
@@ -659,13 +750,14 @@ $('builder').onsubmit=async e=>{
  if($('sample').src!==$('thumb').src)draft.eyes=locateEyes()
  $('sample').src=$('thumb').src
  $('sparkle').checked=style.chimes
+ $('blink').checked=!!style.blink
  showOptions()
  $('styleBox').showModal()
 }
 $('finish').onclick=async()=>{
- $('finish').disabled=true
+ $('finish').disabled=true;$('finish').textContent='Preparing your gift…'
  person=$('name').value.trim()
- style={...draft,chimes:$('sparkle').checked,track:$('songs').value,offset:+seek.value}
+ style={...draft,blink:$('blink').checked,chimes:$('sparkle').checked,track:$('songs').value,offset:+seek.value}
  style.eyes.sort((a,b)=>a[0]-b[0])
  try{
    if(style.chimes||buffer) initAudio().catch(()=>{})
@@ -674,9 +766,16 @@ $('finish').onclick=async()=>{
    $('links').hidden=false
    $('links').scrollIntoView({behavior:'smooth',block:'center'})
  }catch{msg('Open in a secure browser and try again.')}
- finally{$('styleBox').close();$('finish').disabled=false}
+ finally{$('styleBox').close();$('finish').disabled=false;$('finish').textContent='Create my gift'}
 }
-$('preview').onclick=openGate
+$('preview').onclick=()=>{
+ openGate()
+ $('unlock').hidden=instant
+ if(instant)reveal()
+}
+const incoming=/^#(lock-)?([A-Za-z0-9_-]{22})$/.exec(location.hash)
+if(incoming)receive(incoming[2],!!incoming[1])
+else 
 if(location.hash.startsWith('#star=')){sealed=location.hash.slice(6);link=location.href;openGate()}
 else if(location.hash.startsWith('#gift=')){
  link=location.href;let raw=location.hash.slice(6),j=raw.lastIndexOf('~')
