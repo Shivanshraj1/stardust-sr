@@ -19,7 +19,7 @@
   "rewrites": [
     {
       "source": "/api/gifts/:id",
-      "destination": "https://stardust-sr-wishes.magneticfeast9.chatgpt.site/api/gifts/:id"
+      "destination": "/api/gift?id=:id"
     }
   ]
 }

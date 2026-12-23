@@ -495,11 +495,11 @@ async function endpoint(token){
 }
 async function storage(token,body){
  const r=await fetch(await endpoint(token),{
-   method:body?'PUT':'GET',body,cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(15000)
+   method:body?(location.hostname.endsWith('.vercel.app')?'POST':'PUT'):'GET',body,cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(15000)
  })
  if(!r.ok)throw Error('Storage unavailable')
  const data=await r.text()
- if(body?data!=='Saved':!/^[A-Za-z0-9_-]{128,196608}$/.test(data))throw Error('Unknown gift')
+ if(body?!['Saved','Temporary'].includes(data):!/^[A-Za-z0-9_-]{128,196608}$/.test(data))throw Error('Unknown gift')
  return data
 }
 async function generate(){
@@ -519,7 +519,8 @@ async function generate(){
  $('copycode').hidden=instant
  $('linkInfo').textContent=instant?'Anyone with the link can open this gift.':'Send the code separately.'
  try{
-   await storage(token,encode(new Uint8Array([...salt,...iv,...new Uint8Array(ct)])))
+   const saved=await storage(token,encode(new Uint8Array([...salt,...iv,...new Uint8Array(ct)])))
+   if(saved==='Temporary')$('linkInfo').textContent+=' Temporary link, up to 7 days. Save the film to keep it.'
    link=location.origin+'/#'+(instant?'':'lock-')+token
  }catch{
    $('linkInfo').textContent='Link unavailable. Try creating it again or share the film directly.'

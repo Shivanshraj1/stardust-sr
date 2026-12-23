@@ -64,7 +64,7 @@ Open [localhost:8000](http://localhost:8000). The studio uses Canvas 2D, Web Aud
 | [public/favicon.svg](public/favicon.svg) | Original star and orbit mark |
 | [docs](docs) | Studio screenshot and frames from the animation |
 
-Run `node --test` to check the static release. To deploy on Vercel, import the repository as a static project with the root unchanged. [vercel.json](vercel.json) selects the public directory. The hosted studio routes gift storage to the Stardust worker. For your own deployment, bind a private R2 bucket as BUCKET, route /api/gifts/* to the handler in [server/gifts.mjs](server/gifts.mjs), and update the rewrite in vercel.json. Static-only local previews can render and save films without storing a link.
+Run `node --test` to check the static release. To deploy on Vercel, import the repository as a static project with the root unchanged. [vercel.json](vercel.json) selects the public directory. The hosted studio routes gift storage to the Stardust worker. For your own deployment, bind a private R2 bucket as BUCKET, route /api/gifts/* to the handler in [server/gifts.mjs](server/gifts.mjs), and update the upstream in api/gift.mjs. If the store is unavailable the Vercel function can issue a temporary link via regional runtime cache for up to seven days. These links can expire earlier on eviction. Static-only local previews can render and save films without storing a link.
 
 Code and original artwork are available under the [MIT license](LICENSE). [Playfair Display](public/OFL.txt) retains its SIL Open Font License. The music is excluded from the MIT license. Please use photos and songs you have permission to share.
 
