@@ -1,7 +1,7 @@
 <p align="center"><img src="public/apple-touch-icon.png" width="74" alt="Stardust star and orbit"></p>
 <h1 align="center">Stardust</h1>
 <p align="center"><em>Some people feel like a whole universe.</em></p>
-<p align="center"><a href="https://stardust-sr-wishes.magneticfeast9.chatgpt.site">Open the studio</a> · <a href="#run-locally">Run locally</a> · <a href="LICENSE">MIT</a></p>
+<p align="center"><a href="https://stardust-sr.vercel.app">Open the studio</a> · <a href="#run-locally">Run locally</a> · <a href="LICENSE">MIT</a></p>
 
 ![Stardust studio with a spiral galaxy and photo picker](docs/studio.jpg)
 
