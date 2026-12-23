@@ -54,3 +54,36 @@ test('ribbon opens, releases and resets without losing the knot', () => {
   assert.equal(elements.bow.style.opacity, 1)
   assert.equal(elements.tail.d, tied)
 })
+
+test('every original track is available alongside the opening shimmer', () => {
+  const choices = [...html.matchAll(/<option value="([a-z]+)">/g)].map(m => m[1])
+  assert.deepEqual(choices, ['dusk', 'radio', 'bhangra'])
+  for(const id of ['dawn', ...choices]) {
+    assert.ok(readFileSync(root + '/music/' + id + '.mp3').length > 100000)
+  }
+})
+
+test('the chosen passage gets a full 15 seconds after the intro', () => {
+  const start = script.indexOf('function audioAt(')
+  const end = script.indexOf('const format=', start)
+  const calls = []
+  const ctx = {
+    currentTime: 2,
+    createBufferSource: () => ({connect(){}, start(...args){calls.push(args)}}),
+    createGain: () => ({connect(){}, gain:{setValueAtTime(){}, linearRampToValueAtTime(){}}})
+  }
+  const play = Function('ctx', 'buffer', 'dest', 'quiet', 'stopClip', 'initAudio',
+    'let source;'+script.slice(start,end)+';return audioAt')(ctx,{duration:35},{},()=>{},()=>{},()=>{})
+  play(20,false,8)
+  play(20,false,0)
+  assert.deepEqual(calls, [[10.005,20,15],[2.005,20,15]])
+})
+
+test('the export writer can package video with and without audio', async () => {
+  const writer = Function(read(root + '/export.js') + ';return FilmWriter')()
+  for(const audio of [true,false]) {
+    const file = await writer.mux([{track:1,time:0,key:true,data:new Uint8Array(1)}],15000,audio)
+    assert.equal(file.type,'video/webm')
+    assert.equal((await file.text()).includes('OpusHead'), audio)
+  }
+})

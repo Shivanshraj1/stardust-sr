@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id), C=document.querySelector('canvas'),g=C.getContext('2d'),pi=Math.PI,rand=Math.random
 let W,H,D,px,person,link,photo,grid=[],start=null,clock=null,rec=null,cue=false,toast
 const msg=t=>{$('status').textContent=t;clearTimeout(toast);toast=setTimeout(()=>$('status').textContent='',4200)}
-function resize(){if(rec)return;px=Math.min(2,1200/innerWidth,1800/innerHeight);C.width=Math.round(innerWidth*px/2)*2;C.height=Math.round(innerHeight*px/2)*2;W=C.width;H=C.height;D=Math.min(W,H)}
+function resize(){if(rec||start===0)return;px=Math.min(2,1200/innerWidth,1800/innerHeight);C.width=Math.round(innerWidth*px/2)*2;C.height=Math.round(innerHeight*px/2)*2;W=C.width;H=C.height;D=Math.min(W,H)}
 resize();window.onresize=resize
 const ease=a=>(a=Math.max(0,Math.min(1,a)),a*a*(3-2*a))
 let mx=0,my=0,rx=0,ry=0,points=[],letters=[],dots=[]
@@ -45,21 +45,35 @@ function galaxy(t,cx,cy,r,idle=false){
  let Y=(((d[1]*(1-h)+hy*h*pulse)*(1-m)+(y*Math.cos(tilt)+depth)*scale*m)*(1-n)+fy*n)
  let l=Math.max(1,r*(.0015+z**3*.006)*scale)
  g.fillStyle=n>.45?(i<750?'#48d7ad':z>.74?'#ffc7ad':'#ff5386'):m>.5?(z>.78?'#fff1da':i%3===1?'#ff779f':i%3===2?'#b66bff':'#869eff'):z>.66?'#ffe5c9':'#ff638d'
- g.globalAlpha=(.29+.65*z)*(1-out)*(idle?1:ease((t-1.9)/.72))
+ g.globalAlpha=(.29+.65*z)*(1-out)*(idle?1:ease((t-1.25)/1.5))
  const depthScale=idle?1:1+.19*depth*Math.cos(t*2)
  g.fillRect(X*r*(1+out*2)*depthScale,Y*r*(1+out*2)*depthScale,l,l)
  }
  g.restore()
 }
-function intro(t){
- galaxy(t,W/2,H*.48,D*.46)
- if(t<3.5){
- let q=ease((t-.18)/.82),fade=1-ease((t-2)/.8)
- g.save();g.globalAlpha=q*fade;g.textAlign='center';g.font='bold '+D*.14+'px Georgia,serif';g.fillStyle='#fff0da';g.shadowBlur=30;g.shadowColor='#ff86be';g.fillText(person,W/2,H*.48+D*(.046+(1-q)*.08),D*.88)
- g.globalAlpha=fade;g.font=D*Math.min(.044,1.26/letters.length)+'px Georgia,serif';g.fillStyle='#ffb2cb'
- let count=Math.floor(ease((t-.74)/1.17)*letters.length)
- g.fillText(letters.slice(0,count).join(' + '),W/2,H*.48+D*.19,D*.9);g.restore()
- }
+function intro(t) {
+ // Raster positions come from the glyphs of the actual name.
+ const merge=ease((t-1.25)/1.5)
+ if(t>=1.25) galaxy(t,W/2,H*.48,D*.46)
+ if(merge===1)return
+ g.save()
+ g.textAlign='center'
+ g.fillStyle='#ffe3ef'
+ g.font='bold '+D*.14+'px Georgia,serif'
+ const chars=typeof Intl.Segmenter==='function'?Array.from(new Intl.Segmenter().segment(person),s=>s.segment):Array.from(person)
+ const widths=chars.map(c=>g.measureText(c).width)
+ const total=widths.reduce((a,b)=>a+b,0)
+ const scale=Math.min(1,D*.85/total)
+ g.translate(W/2,H*.48)
+ g.scale(scale,scale)
+ let x=-total/2
+ chars.forEach((c,i)=>{
+   const u=ease((t-.46*i/chars.length)/.74)
+   g.globalAlpha=u*(1-merge)
+   g.fillText(c,x+widths[i]/2,D*(.046+(1-u)*.14)/scale)
+   x+=widths[i]
+ })
+ g.restore()
 }
 const surface=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})
 addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5})
@@ -85,26 +99,82 @@ function title(s, y, alpha) {
  g.restore()
 }
 let noName=false,opening=8
+let style={mono:false,motion:false,eyes:[[.34,.43],[.66,.43]],chimes:true}
+let draft, atlas, closedEyes, strips=[], musicEnergy=[], beats=[]
+function measureMusic(){
+ musicEnergy=[];beats=[]
+ if(!buffer)return
+ const a=buffer.getChannelData(0),rate=buffer.sampleRate
+ for(let i=0;i<450;i++){
+   const j=Math.floor((+seek.value+i/30)*rate)
+   let sum=0
+   for(let k=0;k<rate/30;k+=12)sum+=Math.abs(a[j+k]||0)
+   musicEnergy.push(Math.min(1,sum*1800/rate))
+ }
+ for(const t of [2.7,6.8,10.6]){
+   let best=Math.round(t*30)
+   for(let j=t*30-9|0;j<t*30+10;j++)if(musicEnergy[j]>musicEnergy[best])best=j
+   beats.push(best/30)
+ }
+}
 function finale(t){
- let k=ease(t/2.5),size=Math.min(W*.86/96,H*.68/144)*(1+.04*Math.sin(t*.53))
- let leave=ease((t-12.3)/2.3)
- if(leave<1){
- g.font='bold '+size*1.18+'px monospace';g.textAlign='center'
- g.globalAlpha=1-leave
- for(let [x,y,col,char,ox,oy] of grid){
- let q=1-k+leave
- g.fillStyle=col
- g.fillText(char,W/2+x*size*(1-q)+ox*W*q,H*.435+y*size*1.2*(1-q)+oy*H*q)
+ const k=ease(t/1.65),leave=ease((t-12.65)/2.26),scatter=1-k+leave
+ const size=Math.min(W*.9/96,H*.71/144)*(1+.025*Math.sin(t*.53))
+ const amp=musicEnergy[Math.floor(t*30)]||0
+ const blink=style.motion?Math.max(0,...(beats.length?beats:[2.7,6.8,10.6]).map(b=>
+  ease((t-b+.145)/.145)*(1-ease((t-b-.034)/.245)))):0
+ const lean=.035*Math.sin(t*.51),wind=(1+.35*amp)*Math.sin(t*1.72)
+ g.save()
+ g.translate(W/2,H*.435)
+ g.scale(size,size*1.2)
+ if(scatter===0){
+   // Batch adjacent glyphs into strips between the two particle transitions.
+   for(const [x,y,w,h,hair,eye] of strips){
+     const z=1+lean*(x+w/2)/48
+     const sway=hair*(wind+Math.sin(y*.13+t*2.1)*.6)*2.4
+     const lift=hair*Math.cos(t*1.65+y*.06)*.66
+     const sx=(x+48)*12,sy=(y+60)*12
+     const shut=blink*eye
+     if(shut<1){
+       g.globalAlpha=1-shut
+       g.drawImage(atlas,sx,sy,w*12,h*12,x+sway,(y+lift)*z,w+.036,h*z+.04)
+     }
+     if(shut>0){
+       g.globalAlpha=shut
+       g.drawImage(closedEyes,sx,sy,w*12,h*12,x+sway,(y+lift)*z,w+.036,h*z+.04)
+     }
+     g.globalAlpha=1
+   }
+ }else if(leave<1){
+   for(const [x,y,sx,sy,ox,oy,hair] of grid){
+     const sway=style.motion?hair*(wind+Math.sin(y*.13+t*2.1)*.6)*2.4:0
+     const u=x*(1-scatter)+ox*W/size*scatter+sway
+     const v=y*(1-scatter)+oy*H/(size*1.2)*scatter
+     g.drawImage(atlas,sx,sy,12,12,u-.5,v*(1+lean*x/48)-.5,1.04,1.04)
+   }
  }
- g.globalAlpha=1
- }
+ g.restore()
  if(!noName)title(person,.912-.4*leave,ease(t/1.6))
 }
 function draw(now){
  requestAnimationFrame(draw)
+ if(encoding)return
+ const mono=style.mono && (start!==null||!$('bar').hidden)
+ renderScene(now)
+ if(mono)greyscale()
+}
+function greyscale(){
+   g.save()
+   g.globalCompositeOperation='color'
+   g.fillStyle='#808080'
+   g.fillRect(0,0,W,H)
+   g.restore()
+}
+function renderScene(now){
  let t=start===null?-1:(now-start)/1000
  sky(now/1000)
  if(t<0){
+   if($('gate').inert)return
    if($('bar').hidden) idle(now/1000)
    else {
      closingSky(now/1000, 1)
@@ -113,7 +183,7 @@ function draw(now){
    return
  }
  if(t<opening){
-   if(noName && t<2.9)galaxy(4.5+t*.1,W*.5,H*.48,D*.46*ease(t/1.45))
+   if(noName && t<3.2)galaxy(4.93,W*.5,H*.48,D*.46*ease(t/1.45))
    else intro(t*1.54)
  }
  const phase=t-opening
@@ -121,7 +191,7 @@ function draw(now){
    if(phase>12.3)closingSky(now/1000, ease((phase-12.3)/1.1))
    finale(phase)
  }
- if(phase>=15){start=null;stopClip();if(rec)rec.stop();$('bar').hidden=false;$('gate').hidden=true}
+ if(phase>=15){start=null;stopClip();if(rec?.state==="recording")rec.stop();$('bar').hidden=false;$('gate').hidden=true}
 }
 let ctx,dest,buffer,source,raf,peaks=[],loadId=0
 const lounge=new Audio('lounge.mp3'),ambient=$('ambient'),seek=$('offset')
@@ -163,6 +233,8 @@ function initAudio(){
  return ctx.resume()
 }
 function stopClip(){
+ clearTimeout(previewTimer)
+ if(introSource){introSource.stop();introSource=null}
  cancelAnimationFrame(raf)
  if(source){source.onended=null;source.stop();source.disconnect();source=null}
  $('listen').textContent='Play clip'
@@ -174,7 +246,7 @@ function audioAt(offset,audition=false,delay=0){
  const seconds=Math.min(15,buffer.duration-offset),at=ctx.currentTime+delay+.005
  let node=source=ctx.createBufferSource(),gain=ctx.createGain()
  node.buffer=buffer;node.connect(gain);gain.connect(ctx.destination);gain.connect(dest)
- const ramp=Math.min(.48,seconds*.2)
+ const ramp=Math.min(.86,seconds*.2)
  gain.gain.setValueAtTime(0,at);gain.gain.linearRampToValueAtTime(.82,at+ramp);gain.gain.setValueAtTime(.82,at+seconds-ramp);gain.gain.linearRampToValueAtTime(0,at+seconds)
  node.onended=()=>{if(source===node){source=null;cancelAnimationFrame(raf);$('listen').textContent='Play clip';paint()}}
  node.start(at,offset,seconds)
@@ -194,55 +266,198 @@ function paint(elapsed=-1){
  if(elapsed>=0){p.fillStyle='white';p.fillRect(left+800*elapsed/d,0,4,152)}
  $('span').textContent=format(a)+' — '+format(b)
 }
+const tracks=['radio','dusk','bhangra']
+const clips=new Map()
+let previewTimer, introSource
+function trackData(name){
+ if(!tracks.includes(name)&&name!=='dawn')throw Error()
+ if(!clips.has(name))clips.set(name,fetch('music/'+name+'.mp3').then(r=>{
+   if(!r.ok)throw Error()
+   return r.arrayBuffer()
+ }).then(bytes=>ctx.decodeAudioData(bytes)).catch(e=>{clips.delete(name);throw e}))
+ return clips.get(name)
+}
+async function warmUp(){
+ if(!style.chimes&&!buffer&&!style.track)return
+ try{
+   await initAudio()
+   await Promise.all([
+     style.chimes?trackData('dawn'):null,
+     style.track?trackData(style.track).then(song=>{
+       buffer=song
+       seek.max=Math.max(0,song.duration-15)
+       seek.value=Math.min(+seek.max,Math.max(0,Number(style.offset)||0))
+     }):null
+   ])
+ }catch{msg('Music unavailable. You can still watch the film.')}
+}
+function openingAudio(data,at){
+ const gain=ctx.createGain(),node=ctx.createBufferSource()
+ introSource=node
+ node.buffer=data
+ node.connect(gain);gain.connect(ctx.destination);gain.connect(dest)
+ gain.gain.setValueAtTime(0,at)
+ gain.gain.linearRampToValueAtTime(.42,at+.7)
+ gain.gain.setValueAtTime(.42,at+6.6)
+ gain.gain.linearRampToValueAtTime(0,at+8.45)
+ node.playbackRate.value=.86
+ node.start(at,0,7.45)
+}
 function trim(value){
- stopClip();seek.value=Math.min(+seek.max,Math.max(0,value));paint()
+ stopClip()
+ seek.value=Math.min(+seek.max,Math.max(0,value))
+ paint()
+ $('links').hidden=true
+ previewTimer=setTimeout(()=>audioAt(+seek.value,true),145)
 }
 $('prev').onclick=()=>trim(+seek.value-.1)
 $('next').onclick=()=>trim(+seek.value+.1)
 seek.oninput=()=>trim(+seek.value)
 $('listen').onclick=()=>source?(stopClip(),paint()):audioAt(+seek.value,true)
-$('clear').onclick=()=>{loadId++;stopClip();buffer=null;$('audio').value='';$('options').hidden=true;$('create').disabled=false}
-$('audio').onclick=quiet
-$('audio').onchange=async e=>{
+$('clear').onclick=()=>{loadId++;stopClip();buffer=null;$('audio').value='';$('songs').value='';$('options').hidden=true;$('create').disabled=false;$('links').hidden=true}
+$('audio').onclick=()=>{quiet();stopClip()}
+$('audio').onchange=e=>{
+ if(e.target.files[0]){$('songs').value='';loadTrack(e.target.files[0])}
+}
+$('songs').onchange=()=>{
+ $('audio').value=''
+ if(!$('songs').value)return $('clear').click()
+ loadTrack()
+}
+async function loadTrack(file){
  quiet();stopClip()
- let file=e.target.files[0],rev=++loadId
- buffer=null;$('options').hidden=true
- if(!file){$('create').disabled=false;return}
+ const rev=++loadId
+ buffer=null;$('options').hidden=true;$('links').hidden=true
  $('create').disabled=true;msg('Reading the track…')
  try{
  await initAudio()
- const audio=await ctx.decodeAudioData(await file.arrayBuffer())
+ const audio=file?await ctx.decodeAudioData(await file.arrayBuffer()):await trackData($('songs').value)
  if(rev!==loadId)return
- if(audio.duration<15)throw Error('Please choose a longer track.')
+ if(audio.duration<15)throw Error('Please choose a track at least 15 seconds long.')
  buffer=audio
  const data=buffer.getChannelData(0),stride=Math.floor(data.length/200)
  peaks=Array.from({length:200},(_,i)=>{let m=0;for(let j=i*stride;j<(i+1)*stride;j+=23)m=Math.max(m,Math.abs(data[j]));return Math.sqrt(m)})
- seek.max=String(Math.floor((buffer.duration-15)*100)/100);seek.value=0;$('options').hidden=false;paint();msg('Drag the highlight, then fine-tune with ±0.1s')
- }catch(err){if(rev===loadId){$('audio').value='';msg(err.message.startsWith('Please')?err.message:'Could not read this audio. Try MP3 or WAV.')}}
+ seek.max=String(Math.floor((buffer.duration-15)*100)/100);seek.value=0;$('options').hidden=false;paint()
+ msg('Drag to listen, then fine-tune with ±0.1s')
+ audioAt(0,true)
+ }catch(err){if(rev===loadId){$('clear').click();msg(err.message.startsWith('Please')?err.message:'Could not read this audio. Try MP3 or WAV.')}}
  finally{if(rev===loadId)$('create').disabled=false}
 }
-function play(save=false,short=false){
- if(start!==null||rec)return
+let exported, rendering=false
+const support='A little universe for you ✨\n\nSupport SR on GitHub https://github.com/Shivanshraj1\nLinkedIn https://lnkd.in/p/guYyv-Ra'
+$('shareText').textContent=support
+$('dismiss').onclick=()=>$('sharing').close()
+$('caption').onclick=async()=>{
+ try{await navigator.clipboard.writeText(support);$('caption').textContent='Copied'}catch{prompt('Copy message',support)}
+}
+$('nativeShare').onclick=async()=>{
+ try{
+   await navigator.share({files:[exported],text:support,title:'A little universe for you'})
+   $('sharing').close()
+ }catch(err){if(err.name!=='AbortError')$('shareText').textContent='Save the film and copy this note to share it manually.\n\n'+support}
+}
+$('shareVideo').onclick=$('sendVideo').onclick=()=>play(true,false,true)
+function doneRecording(chunks,mime,short,share){
+ const ext=mime.includes('mp4')?'mp4':'webm'
+ exported=new File(chunks,'Stardust_'+(short?'Portrait.':'Film.')+ext,{type:'video/'+ext})
+ if(!exported.size)return msg('Empty recording. Please try another browser.')
+ if($('retry')){URL.revokeObjectURL($('retry').href);$('retry').remove()}
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(exported)
+ a.download=exported.name
+ a.textContent='Save again';a.id='retry';$('bar').append(a)
+ if(!share)return a.click()
+ const allowed=!!navigator.canShare?.({files:[exported]})
+ $('nativeShare').hidden=!allowed
+ $('shareText').textContent=(allowed?'':'This browser needs a manual share. Save the video and copy the message.\n\n')+support
+ $('caption').textContent='Copy message'
+ $('localSave').onclick=()=>a.click()
+ $('sharing').showModal()
+}
+async function soundtrack(chime){
+ if(!chime&&!buffer)return null
+ const offline=new OfflineAudioContext(2,(opening+15)*48000,48000)
+ function layer(data,when,offset,duration,level,ramp,speed){
+   const node=offline.createBufferSource(),gain=offline.createGain()
+   node.buffer=data;node.playbackRate.value=speed
+   node.connect(gain);gain.connect(offline.destination)
+   gain.gain.setValueAtTime(0,when)
+   gain.gain.linearRampToValueAtTime(level,when+ramp)
+   gain.gain.setValueAtTime(level,when+duration-ramp)
+   gain.gain.linearRampToValueAtTime(0,when+duration)
+   node.start(when,offset);node.stop(when+duration)
+ }
+ if(chime)layer(chime,0,0,8.45,.42,1.15,.86)
+ if(buffer)layer(buffer,opening,+seek.value,15,.82,.86,1)
+ return offline.startRendering()
+}
+let encoding=false
+async function renderFile(short,share,chime){
+ const wasHidden=$('make').hidden
+ encoding=true
+ document.body.classList.add('recording')
+ $('bar').hidden=true;$('make').hidden=true;ambient.hidden=true
+ nameShape();window.scrollTo(0,0)
+ start=0
+ try{
+   const sound=await soundtrack(chime)
+   const blob=await FilmWriter.encode(C,opening+15,sound,t=>{
+     if(Math.round(t*30)%10===0)msg('Preparing your film · '+Math.floor(t*100/(opening+15))+'%')
+     renderScene(t*1000)
+     if(style.mono)greyscale()
+   })
+   msg('')
+   $('bar').hidden=false
+   doneRecording([blob],'video/webm',short,share)
+   return true
+ }catch(err){
+   console.warn('Switching to live recording',err.message)
+   $('make').hidden=wasHidden;$('bar').hidden=!wasHidden;ambient.hidden=wasHidden
+   return false
+ }finally{
+   start=null;encoding=false
+   document.body.classList.remove('recording')
+   resize()
+ }
+}
+async function play(save=false,short=false,share=false){
+ if(start!==null||rec||rendering)return
+ rendering=true
  noName=save&&!$('showName').checked
  opening=short?0:8
  quiet();stopClip()
+ await warmUp()
+ let chime=null
+ if(opening&&style.chimes&&ctx)chime=await trackData('dawn').catch(()=>null)
+ measureMusic()
+ rendering=false
  if(save){
  try{
- C.width=W=720;C.height=H=1280;D=W;px=1.5
+ C.width=W=1080;C.height=H=1920;D=W;px=2
+ const mp4=window.MediaRecorder?.isTypeSupported('video/mp4') && /iPhone|iPad|Macintosh/.test(navigator.userAgent)
+ if(!mp4&&window.VideoEncoder&&(!buffer&&!chime||window.AudioEncoder)){
+   if(await renderFile(short,share,chime))return
+   C.width=W=1080;C.height=H=1920;D=W;px=2
+ }
  let stream=C.captureStream(30)
- if(buffer)stream.addTrack(dest.stream.getAudioTracks()[0])
- const mime=['video/mp4','video/webm;codecs=vp8,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x))
+ if(buffer||chime)stream.addTrack(dest.stream.getAudioTracks()[0])
+ const mime=['video/mp4;codecs=avc1.420028,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x))
  if(!mime)throw Error()
- const chunks=[],r=rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:7000000})
+ const chunks=[],r=rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:16000000,audioBitsPerSecond:192000})
+ let failed=false
+ r.onerror=()=>{failed=true;msg('Recording failed. Try another browser.')}
  r.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)}
  r.onstop=()=>{
- if($('retry'))URL.revokeObjectURL($('retry').href);let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(chunks,{type:mime}));a.download=(short?'Stardust_Portrait.':'Stardust_Film.')+(mime.includes('mp4')?'mp4':'webm')
- a.textContent='Save again';$('retry')?.remove();a.id='retry';$('bar').append(a);a.click();stream.getVideoTracks().forEach(t=>t.stop());rec=null;document.body.classList.remove('recording');resize()
+   stream.getVideoTracks().forEach(t=>t.stop());rec=null;document.body.classList.remove('recording');resize()
+   if(!failed)doneRecording(chunks,r.mimeType||mime,short,share)
  }
- document.body.classList.add('recording');r.start();msg('Saving your film · keep this tab open')
+ document.body.classList.add('recording');r.start(1000);msg('Preparing your film · keep this tab open')
  }catch{rec=null;document.body.classList.remove('recording');resize();msg('Recording unavailable in this browser. Try Chrome.');return}
  }
- $('bar').hidden=true;$('make').hidden=true;ambient.hidden=true;nameShape();window.scrollTo(0,0);audioAt(+seek.value,false,opening);start=performance.now()
+ $('bar').hidden=true;$('make').hidden=true;ambient.hidden=true;nameShape();window.scrollTo(0,0)
+ audioAt(+seek.value,false,opening)
+ if(chime)openingAudio(chime,ctx.currentTime+.005)
+ start=performance.now()
 }
 function openGate(){quiet();stopClip();ambient.hidden=true;window.scrollTo(0,0);
  $('make').hidden=true;$('gate').hidden=false;$('gate').classList.remove('open');$('secret').value=''
@@ -262,7 +477,7 @@ async function generate(){
  const word=words[random(1)[0]%8]
  const suffix=Array.from(random(10),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')
  code=stem+word+suffix
- let salt=random(16),iv=random(12),payload=bytes(JSON.stringify([person,photo]))
+ let salt=random(16),iv=random(12),payload=bytes(JSON.stringify([person,photo,style]))
  let ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await key(code,salt),payload)
  link=location.href.split('#')[0]+'#star='+encode(new Uint8Array([...salt,...iv,...new Uint8Array(ct)]))
  $('code').textContent=stem+'-'+word+'-'+suffix
@@ -272,17 +487,23 @@ async function unlock(){
  let guess=$('secret').value.trim().toUpperCase().replace(/[ -]/g,'')
  busy=true
  try{
+ if(window.AudioContext)initAudio().catch(()=>{})
  if(sealed){
  let data=decode(sealed),iv=data.slice(16,28)
  let plain=await crypto.subtle.decrypt({name:'AES-GCM',iv},await key(guess,data.slice(0,16)),data.slice(28))
- ;[person,photo]=JSON.parse(new TextDecoder().decode(plain))
+ const payload=JSON.parse(new TextDecoder().decode(plain))
+ ;[person,photo]=payload
+ if(payload[2]){
+   const opts=payload[2]
+   if(!Array.isArray(opts.eyes)||opts.eyes.length!==2||!opts.eyes.every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(v=>Number.isFinite(v)&&v>=0&&v<=1)))throw Error()
+   style={mono:!!opts.mono,motion:!!opts.motion,eyes:opts.eyes,chimes:!!opts.chimes,track:tracks.includes(opts.track)?opts.track:'',offset:Number(opts.offset)||0}
+ }else style.chimes=false
  if(typeof person!=='string'||!person.trim()||person.length>30||!photo.startsWith('data:image/jpeg;base64,'))throw Error()
  await prepare()
  }else if(code?guess!==code:$('secret').value.trim().toLowerCase()!==person.toLowerCase())throw Error()
  $('secret').blur()
- if(buffer) initAudio()
- await untieRibbon()
- play()
+ await Promise.all([untieRibbon(),warmUp()])
+ await play()
  }catch{$('error').textContent='Check the code and try again.'}finally{busy=false}
 }
 $('unlock').onsubmit=e=>{e.preventDefault();unlock()}
@@ -298,24 +519,162 @@ $('copy').onclick=$('send').onclick=copy
 $('share').onclick=()=>navigator.share?navigator.share({title:'A little secret',url:link}).catch(()=>{}):copy()
 const read=async src=>{let im=new Image;im.src=src;await im.decode();return im}
 async function prepare(){
- let im=await read(photo),c=document.createElement('canvas');c.width=96;c.height=120
- let p=c.getContext('2d');p.drawImage(im,0,0,96,120)
- let d=p.getImageData(0,0,96,120).data,letters=Array.from(person.toUpperCase().replace(/\s/g,''));grid=[]
- for(let i=0;i<11520;i++){let j=i*4;grid.push([i%96-47.5,Math.floor(i/96)-59,'rgb('+[d[j],d[j+1],d[j+2]].map(v=>Math.min(255,Math.round(v*1.26))).join(',')+')',letters[i%letters.length],rand()-.5,rand()-.5])}
+ const im=await read(!sealed&&$('thumb').src||photo), c=surface(96,120),p=c.getContext('2d')
+ p.drawImage(im,0,0,96,120)
+ const d=p.getImageData(0,0,96,120).data
+ const chars=Array.from(person.toUpperCase().replace(/\s/g,''))
+ const [[ax,ay],[bx,by]]=style.eyes
+ const sep=Math.max(.11,Math.hypot(ax-bx,(ay-by)*1.25))
+ const tilt=Math.atan2((by-ay)*1.25,bx-ax)
+ atlas?.close?.()
+ closedEyes?.close?.()
+ grid=[];strips=[]
+ atlas=surface(1152,1440);const a=atlas.getContext('2d')
+ a.font='bold 14px monospace';a.textAlign='center';a.textBaseline='middle'
+ for(let i=0;i<11520;i++){
+   const x=i%96,y=i/96|0,j=i*4,u=(x+.5)/96,v=(y+.5)/120
+   const light=(.299*d[j]+.587*d[j+1]+.114*d[j+2])
+   const rgb=[0,1,2].map(n=>Math.min(255,Math.round((style.mono?light:d[j+n])*1.12)))
+   a.fillStyle='rgb('+rgb.join(',')+')'
+   a.fillText(chars[i%chars.length],x*12+6,y*12+6)
+   let eye=0,lid=y
+   for(const [ex,ey] of style.eyes){
+     const dx=(u-ex)/sep,dy=(v-ey)*1.25/sep
+     const h=dx*Math.cos(tilt)+dy*Math.sin(tilt),k=dy*Math.cos(tilt)-dx*Math.sin(tilt)
+     const r=Math.hypot(h/.30,k/.147)
+     if(r<1){
+       eye=ease((1-r)*4)
+       const lash=Math.abs(k-.04+.65*h*h)<.56/(96*sep)
+       lid=Math.max(0,Math.min(119,Math.round(lash?ey*120-.5:y-(k+.152)*sep*96)))
+     }
+   }
+   // Estimate loose hair from dark outer pixels, away from the eye line.
+   const edge=ease((Math.abs(u-(ax+bx)/2)/sep-.73)*3)
+   const hair=(1-ease((light-52)/90))*Math.max(edge,.45*ease((Math.min(ay,by)-v-.12)*10))*
+     Math.min(1,Math.min(u,1-u)*24)*ease((.95-v)*8)
+   grid.push([x-47.5,y-59.5,x*12,y*12,rand()-.5,rand()-.5,hair,eye,lid*12])
+ }
+ atlas=typeof createImageBitmap==="function"?await createImageBitmap(atlas):await read(atlas.toDataURL())
+ const closed=surface(1152,1440),cp=closed.getContext('2d')
+ if(style.motion){
+   for(const [x,y,sx,sy,ox,oy,hair,eye,lid] of grid){
+     if(!eye)continue
+     cp.drawImage(atlas,sx,lid,12,12,sx,sy,12,12)
+   }
+   closedEyes=typeof createImageBitmap==="function"?await createImageBitmap(closed):await read(closed.toDataURL())
+ }
+ for(let col=0;col<96;col++){
+   for(let row=0;row<120;){
+     const cell=grid[96*row+col]
+     let h=1
+     if(!style.motion)h=120
+     else if(!cell[7]){
+       while(row+h<120){
+         const next=grid[(row+h)*96+col]
+         if(next[7]||Math.abs(next[6]-cell[6])>.10||(cell[6]>.05&&h>=4))break
+         h++
+       }
+     }
+     strips.push([col-48,row-60,1,h,style.motion?cell[6]:0,cell[7]])
+     row+=h
+   }
+ }
 }
 $('name').oninput=$('file').oninput=()=>{$('links').hidden=true}
 $('file').onchange=async e=>{
- photo=null;let file=e.target.files[0];if(!file)return
+ $('thumb').removeAttribute('src');$('pick').textContent='Choose a portrait';photo=null;let file=e.target.files[0];if(!file)return
  let url=URL.createObjectURL(file)
- try{let im=await read(url),c=document.createElement('canvas');c.width=96;c.height=120;let s=Math.min(im.width/96,im.height/120)
- c.getContext('2d').drawImage(im,(im.width-s*96)/2,(im.height-s*120)/2,s*96,s*120,0,0,96,120)
- photo=c.toDataURL('image/jpeg',.65);$('thumb').src=photo;$('pick').textContent='Cute pick! Try another?'
+ try{let im=await read(url),c=document.createElement('canvas');c.width=288;c.height=360;let s=Math.min(im.width/96,im.height/120)
+ c.getContext('2d').drawImage(im,(im.width-s*96)/2,(im.height-s*120)/2,s*96,s*120,0,0,288,360)
+ $('thumb').src=c.toDataURL('image/jpeg',.92)
+ const small=surface(96,120);small.getContext('2d').drawImage(c,0,0,96,120)
+ photo=small.toDataURL('image/jpeg',.88);$('pick').textContent='Cute pick! Try another?'
  }catch{msg('Choose a readable JPEG, PNG or WebP')}finally{URL.revokeObjectURL(url)}
 }
+function locateEyes(){
+ const c=surface(96,120),p=c.getContext('2d')
+ p.drawImage($('thumb'),0,0,96,120)
+ const d=p.getImageData(0,0,96,120).data
+ const luminosity=(x,y)=>d[4*(y*96+x)+1]
+ return [33,63].map(mid=>{
+   let best=-Infinity, pos=[mid/96,.43]
+   for(let y=36;y<67;y++)for(let x=mid-9;x<=mid+9;x++){
+     let score=0
+     for(let i=-2;i<=2;i++){
+       score+=(luminosity(x+i,y+5)+luminosity(x+i,y-4)+luminosity(x+i+5,y)+luminosity(x+i-5,y))/4-luminosity(x+i,y)
+     }
+     score-=Math.hypot(x-mid,y-51)*10
+     if(score>best){best=score;pos=[(x+.5)/96,(y+.5)/120]}
+   }
+   return pos
+ })
+}
+function showOptions(){
+ for(const [id,value] of Object.entries({colour:!draft.mono,mono:draft.mono,still:!draft.motion,motion:draft.motion})){
+   $(id).setAttribute('aria-pressed',String(value))
+ }
+ $('sample').style.filter=draft.mono?'grayscale(1)':'none'
+ $('guide').textContent=draft.motion?'Drag each circle onto a pupil for gentle blinks and a breeze. Best with a close-up.':'A slow turn in depth, made entirely from their letters.'
+ ;['eyeA','eyeB'].forEach((id,i)=>{
+   $(id).hidden=!draft.motion
+   $(id).style.left=draft.eyes[i][0]*100+'%'
+   $(id).style.top=draft.eyes[i][1]*100+'%'
+ })
+}
+for(const [id,field,val] of [['colour','mono',false],['mono','mono',true],['still','motion',false],['motion','motion',true]]){
+ $(id).onclick=()=>{draft[field]=val;showOptions()}
+}
+;['eyeA','eyeB'].forEach((id,i)=>{
+ const marker=$(id)
+ function move(x,y){
+   draft.eyes[i]=[Math.min(.98,Math.max(.02,x)),Math.min(.98,Math.max(.02,y))]
+   showOptions()
+ }
+ marker.onpointerdown=e=>marker.setPointerCapture(e.pointerId)
+ marker.onpointermove=e=>{
+   if(!marker.hasPointerCapture(e.pointerId))return
+   const r=$('align').getBoundingClientRect()
+   move((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)
+ }
+ marker.onkeydown=e=>{
+   const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]
+   if(delta){e.preventDefault();move(draft.eyes[i][0]+delta[0]/96,draft.eyes[i][1]+delta[1]/120)}
+ }
+})
+$('addPhoto').onclick=()=>{$('missing').close();$('file').click()}
+$('later').onclick=()=>$('missing').close()
+$('cancelStyle').onclick=()=>$('styleBox').close()
+$('restyle').onclick=()=>$('builder').requestSubmit()
 $('builder').onsubmit=async e=>{
- e.preventDefault();person=$('name').value.trim()
- if(!person||!photo)return msg('Enter a name and choose a photo')
- try{await generate();await prepare();$('links').hidden=false;$('links').scrollIntoView({behavior:'smooth',block:'center'})}catch{msg('Open in a secure browser and try again.')}
+ e.preventDefault()
+ const name=$('name').value.trim()
+ if(!name)return msg('Who are you thinking of?')
+ if(!photo){
+   $('reminder').textContent='The stars are ready for '+name+'. Add a portrait so we can turn that smile into letters.'
+   return $('missing').showModal()
+ }
+ stopClip();quiet()
+ await $('thumb').decode()
+ draft=structuredClone(style)
+ if($('sample').src!==$('thumb').src)draft.eyes=locateEyes()
+ $('sample').src=$('thumb').src
+ $('sparkle').checked=style.chimes
+ showOptions()
+ $('styleBox').showModal()
+}
+$('finish').onclick=async()=>{
+ $('finish').disabled=true
+ person=$('name').value.trim()
+ style={...draft,chimes:$('sparkle').checked,track:$('songs').value,offset:+seek.value}
+ style.eyes.sort((a,b)=>a[0]-b[0])
+ try{
+   if(style.chimes||buffer) initAudio().catch(()=>{})
+   await prepare();await generate()
+   $('frameLook').textContent=(style.mono?'Black & white':'Colour')+' · '+(style.motion?'Animated':'Simple 3D')
+   $('links').hidden=false
+   $('links').scrollIntoView({behavior:'smooth',block:'center'})
+ }catch{msg('Open in a secure browser and try again.')}
+ finally{$('styleBox').close();$('finish').disabled=false}
 }
 $('preview').onclick=openGate
 if(location.hash.startsWith('#star=')){sealed=location.hash.slice(6);link=location.href;openGate()}
