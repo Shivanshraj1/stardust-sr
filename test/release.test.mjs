@@ -104,3 +104,22 @@ test('gift storage accepts encrypted text once and does not list gifts', async()
   assert.equal((await call(id,data)).status,409)
   assert.equal(await (await call(id)).text(),data)
 })
+
+test('personal audio keeps the chosen range in full and portrait downloads', async () => {
+  const mix=script.slice(script.indexOf('async function soundtrack'),script.indexOf('let encoding='))
+  const starts=[], stops=[]
+  const uploaded={duration:18}
+  class Context {
+    createBufferSource(){
+      return {playbackRate:{},connect(){},start(...args){starts.push([this.buffer,...args])},stop(t){stops.push(t)}}
+    }
+    createGain(){return {connect(){},gain:{setValueAtTime(){},linearRampToValueAtTime(){}}}}
+    startRendering(){return true}
+  }
+  const getMix=new Function('OfflineAudioContext','personalClip','opening','buffer','seek',mix+';return soundtrack')
+  for(const opening of [8,0]){
+    await getMix(Context,{audio:uploaded,offset:3},opening,null,{value:0})(opening?{}:null)
+    assert.deepEqual(starts.at(-1),[uploaded,opening,3])
+    assert.equal(stops.at(-1),opening+15)
+  }
+})

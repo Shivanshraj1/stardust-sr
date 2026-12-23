@@ -117,11 +117,12 @@ function measureMusic(){
    beats.push(best/30)
  }
 }
-// One continuous texture for the whole face. Only loose outer letters move
-// independently. The 3x3 glyph tiles are used only while assembling the image.
+// The settled face stays on a single plane between the two letter transitions.
 function finale(t){
- const k=ease(t/1.65),leave=ease((t-12.65)/2.26),scatter=1-k+leave
- const size=Math.min(W*.9/96,H*.71/120)*(1+.016*Math.sin(t*.53))
+ const leave=ease((t-12.35)/2.46)
+ const scatter=1-ease(t/2.15)+leave
+ const push=style.motion ? .048 : .026
+ const size=Math.min(W*.90/96,H*.71/120)*(1+push*ease((t-1.5)/10))
  const amp=musicEnergy[Math.floor(t*30)]||0
  const beat=(beats.length?beats:[2.7,6.8,10.6])
  const blink=style.motion&&style.blink?Math.max(...beat.map(b=>
@@ -132,7 +133,16 @@ function finale(t){
  g.imageSmoothingEnabled=true
  g.imageSmoothingQuality='medium'
  if(scatter===0){
-   g.drawImage(atlas,-48,-60,96,120)
+   // Keep the entire face on a single plane. Only bend the outer strips.
+   if(!style.motion)g.drawImage(atlas,-48,-60,96,120)
+   else {
+     const wind=(.85+.22*amp)*Math.sin(t*1.38)*ease((t-2.15)/.7)*ease((12.35-t)/.7)
+     for(const [left,width,weight] of wisps){
+       const displacement=weight*(wind+.38*Math.sin(t*2+left*.06))
+       const stretch=weight>0?.17:0
+       g.drawImage(atlas,left*12,0,width*12,1800,left*.8-48+displacement,-60,width*.8+.018+stretch,120)
+     }
+   }
    if(blink>.001){
      for(const lid of lids){
        g.save()
@@ -152,20 +162,17 @@ function finale(t){
        g.restore()
      }
    }
-   if(style.motion){
-     const strength=(.75+.22*amp)*Math.sin(t*1.48)
-     for(const [x,y,sx,sy,weight] of wisps){
-       const sway=weight*(strength+.4*Math.sin(y*.095+t*1.6))
-       g.globalAlpha=.42*weight
-       g.drawImage(atlas,sx,sy,8,8,x+sway,y+.12*sway,1/3,1/3)
-     }
-     g.globalAlpha=1
-   }
  }else if(leave<1){
-   for(const [x,y,sx,sy,ox,oy] of grid){
-     const u=x*(1-scatter)+ox*W/size*scatter
-     const v=y*(1-scatter)+oy*H/size*scatter
-     g.drawImage(atlas,sx,sy,24,24,u-.5,v-.5,1.01,1.01)
+   // Trace the same glyphs from the flower into place, then toward the galaxy.
+   const zoom=1/size
+   for(const [x,y,sx,sy,angle,radius,delay] of grid){
+     const u=ease((scatter-delay)/(1-delay))
+     const a=angle+u*(leave?3.6:-2.8)
+     const r=radius*D*zoom*(leave?.49:.39)
+     const dx=Math.cos(a)*r
+     const dy=Math.sin(a)*r*(leave?.32:.95)+(leave?-.19:.045)*H*zoom
+     const w=.8*(1-u*u)
+     if(w>.012)g.drawImage(atlas,sx,sy,12,12,x+(dx-x)*u-w/2,y+(dy-y)*u-w/2,w,w)
    }
  }
  g.restore()
@@ -203,7 +210,7 @@ function renderScene(now){
  }
  const phase=t-opening
  if(phase>=0){
-   if(phase>12.3)closingSky(now/1000, ease((phase-12.3)/1.1))
+   if(phase>13.35)closingSky(now/1000, ease((phase-13.35)/1.4))
    finale(phase)
  }
  if(phase>=15){$('soundTap').hidden=true;start=null;stopClip();if(rec?.state==="recording")rec.stop();$('bar').hidden=false;$('gate').hidden=true}
@@ -359,7 +366,7 @@ async function loadTrack(file){
  }catch(err){if(rev===loadId){$('clear').click();msg(err.message.startsWith('Please')?err.message:'Could not read this audio. Try MP3 or WAV.')}}
  finally{if(rev===loadId)$('create').disabled=false}
 }
-let exported, rendering=false
+let exported, rendering=false, personalClip=null
 const support='A little universe for you ✨\n\nSupport SR on GitHub https://github.com/Shivanshraj1\nLinkedIn https://lnkd.in/p/guYyv-Ra'
 $('shareText').textContent=support
 $('dismiss').onclick=()=>$('sharing').close()
@@ -391,7 +398,7 @@ function doneRecording(chunks,mime,short,share){
  $('sharing').showModal()
 }
 async function soundtrack(chime){
- if(!chime&&!buffer)return null
+ if(!chime&&!buffer&&!personalClip)return null
  const offline=new OfflineAudioContext(2,(opening+15)*48000,48000)
  function layer(data,when,offset,duration,level,ramp,speed){
    const node=offline.createBufferSource(),gain=offline.createGain()
@@ -404,7 +411,8 @@ async function soundtrack(chime){
    node.start(when,offset);node.stop(when+duration)
  }
  if(chime)layer(chime,0,0,8.45,.42,1.15,.86)
- if(buffer)layer(buffer,opening,+seek.value,15,.82,.86,1)
+ const song=personalClip?.audio||buffer
+ if(song)layer(song,opening,personalClip?.offset??+seek.value,15,.82,.86,1)
  return offline.startRendering()
 }
 let encoding=false
@@ -442,6 +450,11 @@ async function play(save=false,short=false,share=false){
  noName=save&&!$('showName').checked
  opening=short?0:8
  quiet();stopClip()
+ if(personalClip){
+   buffer=personalClip.audio
+   seek.max=String(buffer.duration-15)
+   seek.value=String(personalClip.offset)
+ }
  await warmUp()
  let chime=null
  if(opening&&style.chimes&&ctx)chime=await trackData('dawn').catch(()=>null)
@@ -456,7 +469,12 @@ async function play(save=false,short=false,share=false){
    C.width=W=1080;C.height=H=1920;D=W;px=2
  }
  let stream=C.captureStream(30)
- if(buffer||chime)stream.addTrack(dest.stream.getAudioTracks()[0])
+ if(buffer||chime){
+   await initAudio()
+   const audioTrack=dest.stream.getAudioTracks()[0]
+   if(ctx.state!=='running'||audioTrack?.readyState!=='live')throw Error('Audio unavailable')
+   stream.addTrack(audioTrack)
+ }
  const mime=['video/mp4;codecs=avc1.420028,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x))
  if(!mime)throw Error()
  const chunks=[],r=rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:16000000,audioBitsPerSecond:192000})
@@ -619,50 +637,59 @@ async function prepare(){
  const angle=Math.atan2((by-ay)*120,(bx-ax)*96)
  atlas?.close?.()
  grid=[];wisps=[];lids=[]
- const sheet=surface(2304,2880),a=sheet.getContext('2d')
- a.font='bold 10px monospace';a.textAlign='center';a.textBaseline='middle'
+ const sheet=surface(1440,1800),a=sheet.getContext('2d')
+ a.font='bold 13px monospace';a.textAlign='center';a.textBaseline='middle'
  const colour=(j,boost=1.19)=>{
    const l=.299*d[j]+.587*d[j+1]+.114*d[j+2]
    const value=n=>Math.min(255,Math.round((style.mono?l:d[j+n])*boost))
    return 'rgb('+value(0)+','+value(1)+','+value(2)+')'
  }
- for(let y=0;y<360;y++){
-   for(let x=0;x<288;x++){
-     const i=y*288+x,j=4*i
-     a.fillStyle=colour(j)
-     a.fillText(chars[(x+y)%chars.length],x*8+4,y*8+4,8)
-     const edge=Math.abs(x/288-(ax+bx)/2)
-     if(style.motion&&edge>Math.max(.34,(bx-ax)*1.05)&&y>25&&y<305&&d[j+1]<95&&i%5===0){
-       wisps.push([x/3-48,y/3-60,x*8,y*8,ease((edge-.34)/.15)])
-     }
+ // A low tint under each character keeps stars out of the eyes.
+ a.fillStyle='#080714';a.fillRect(0,0,1440,1800)
+ 
+ for(let y=0;y<150;y++){
+   for(let x=0;x<120;x++){
+     const j=4*(Math.floor((y+.5)*2.4)*288+Math.floor((x+.5)*2.4))
+     a.fillStyle=colour(j,.27)
+     a.fillRect(x*12,y*12,12,12)
+     a.fillStyle=colour(j,1.36)
+     a.fillText(chars[(x+y)%chars.length],x*12+6,y*12+6,12)
+     const angle=rand()*2*pi
+     grid.push([x*.8-47.6,y*.8-59.6,x*12,y*12,angle,Math.sqrt(rand()),rand()*.38])
    }
-   if(y%90===89)await new Promise(resolve=>setTimeout(resolve,0))
+   if(y%50===49)await new Promise(resolve=>setTimeout(resolve,0))
  }
- for(let i=0;i<11520;i++){
-   const x=i%96,y=i/96|0
-   grid.push([x-47.5,y-59.5,x*24,y*24,rand()-.5,rand()-.5])
+ const left=Math.floor(Math.max(0,Math.min(.19,ax-.22))*120)
+ const right=Math.ceil(Math.min(1,Math.max(.81,bx+.22))*120)
+ for(let x=0;x<120;){
+   const width=x===left?right-left:1
+   const weight=x<left?ease((left-x)/left):x>=right?ease((x-right)/(120-right)):0
+   wisps.push([x,width,weight]);x+=width
  }
  atlas=typeof createImageBitmap==='function'?await createImageBitmap(sheet):await read(sheet.toDataURL())
  if(style.motion&&style.blink&&span>9&&span<57){
    for(const [ex,ey] of style.eyes){
-     const patch=surface(288,144),q=patch.getContext('2d')
-     q.font='bold 10px monospace';q.textAlign='center';q.textBaseline='middle'
-     for(let col=0;col<36;col++){
-       const dx=(col/36-.5)*span*.5
+     const cols=2*Math.max(4,Math.round(span*.15625)),rows=cols/2
+     const patch=surface(cols*12,rows*12),q=patch.getContext('2d')
+     q.font='bold 13px monospace';q.textAlign='center';q.textBaseline='middle'
+     for(let col=0;col<cols;col++){
+       const dx=((col+.5)/cols-.5)*span*.5
        const sample=(k)=>{
          const x=Math.round(288*ex+3*(dx*Math.cos(angle)-k*span*Math.sin(angle)))
          const y=Math.round(360*ey+3*(dx*Math.sin(angle)+k*span*Math.cos(angle)))
          return (Math.max(0,Math.min(359,y))*288+Math.max(0,Math.min(287,x)))*4
        }
        const upper=sample(-.122),lower=sample(.135)
-       const skin=upper
-       for(let row=0;row<18;row++){
+       const skin=d[upper+1]>d[lower+1]?upper:lower
+       for(let row=0;row<rows;row++){
          const side=Math.abs(dx/(span*.25))
-         const lash=Math.abs(row-9-4.45*(1-side**2))<1
-         const shade=lash?.27:.86+.30*row/18
-         q.globalAlpha=ease((1-side)*3)*ease(row/4)
-         q.fillStyle=colour(row>14?lower:skin,shade)
-         q.fillText(chars[(row+col)%chars.length],col*8+4,row*8+4,8)
+         const lash=Math.abs(row+.5-rows*(.5+.24*(1-side**2)))<.55
+         const shade=lash?.54:1.05+.21*row/rows
+         q.globalAlpha=ease((1-side)*4)
+         q.fillStyle=colour(skin,lash?.19:.34)
+         q.fillRect(col*12,row*12,12,12)
+         q.fillStyle=colour(row>rows*.8?lower:skin,shade)
+         q.fillText(chars[(row+col)%chars.length],col*12+6,row*12+6,12)
        }
      }
      lids.push({x:ex*96-48,y:ey*120-60,span,angle,patch})
@@ -686,18 +713,23 @@ function locateEyes(){
  p.drawImage($('thumb'),0,0,96,120)
  const d=p.getImageData(0,0,96,120).data
  const luminosity=(x,y)=>d[4*(y*96+x)+1]
- return [33,63].map(mid=>{
-   let best=-Infinity, pos=[mid/96,.43]
-   for(let y=36;y<67;y++)for(let x=mid-9;x<=mid+9;x++){
-     let score=0
-     for(let i=-2;i<=2;i++){
-       score+=(luminosity(x+i,y+5)+luminosity(x+i,y-4)+luminosity(x+i+5,y)+luminosity(x+i-5,y))/4-luminosity(x+i,y)
-     }
-     score-=Math.hypot(x-mid,y-51)*10
-     if(score>best){best=score;pos=[(x+.5)/96,(y+.5)/120]}
-   }
-   return pos
- })
+ const candidates=[]
+ for(let y=25;y<68;y++)for(let x=14;x<82;x++){
+   const centre=(luminosity(x-1,y)+2*luminosity(x,y)+luminosity(x+1,y))/4
+   const cheeks=(luminosity(x,y+5)+luminosity(x,y-3))/2
+   const sides=(luminosity(x-4,y)+luminosity(x+4,y))/2
+   candidates.push({x,y,score:Math.min(cheeks-centre,sides-centre)+.3*(cheeks-centre)})
+ }
+ candidates.sort((a,b)=>b.score-a.score)
+ const best=candidates.slice(0,160)
+ let score=-Infinity,pair=[[.34,.43],[.66,.43]]
+ for(const a of best)for(const b of best){
+   const dx=b.x-a.x,dy=Math.abs(a.y-b.y)
+   if(dx<16||dx>43||dy>dx*.6)continue
+   const rank=a.score+b.score-2*dy-Math.abs(dx-26)-Math.abs(a.x+b.x-96)*.55-Math.abs(a.y+b.y-94)*.4
+   if(rank>score){score=rank;pair=[a,b].map(v=>[(v.x+.5)/96,(v.y+.5)/120])}
+ }
+ return pair
 }
 function showOptions(){
  for(const [id,value] of Object.entries({colour:!draft.mono,mono:draft.mono,still:!draft.motion,motion:draft.motion})){
@@ -759,11 +791,13 @@ $('finish').onclick=async()=>{
  $('finish').disabled=true;$('finish').textContent='Preparing your gift…'
  person=$('name').value.trim()
  style={...draft,blink:$('blink').checked,chimes:$('sparkle').checked,track:$('songs').value,offset:+seek.value}
+ personalClip=$('audio').files?.length&&buffer?{audio:buffer,offset:+seek.value}:null
  style.eyes.sort((a,b)=>a[0]-b[0])
  try{
    if(style.chimes||buffer) initAudio().catch(()=>{})
    await prepare();await generate()
    $('frameLook').textContent=(style.mono?'Black & white':'Colour')+' · '+(style.motion?'Animated':'Simple 3D')
+   if(personalClip)$('frameLook').textContent+=' · Your song is included in the download'
    $('links').hidden=false
    $('links').scrollIntoView({behavior:'smooth',block:'center'})
  }catch{msg('Open in a secure browser and try again.')}

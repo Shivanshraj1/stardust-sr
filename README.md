@@ -38,7 +38,7 @@ If the two of you have a song, find the line they’d recognise in a heartbeat. 
 <summary><strong>What travels with the link?</strong></summary>
 
 
-The studio samples a 288 × 360 crop into 103,680 letters. Creating a link stores an encrypted copy of the crop, name and settings. The opening key stays in the URL fragment for automatic gifts. Locked gifts use the code instead. Keep the whole link private. Anyone with the link can forward it, and a locked code includes the name.
+The studio samples a 288 × 360 crop into 18,000 larger letters. Creating a link stores an encrypted copy of the crop, name and settings. The opening key stays in the URL fragment for automatic gifts. Locked gifts use the code instead. Keep the whole link private. Anyone with the link can forward it, and a locked code includes the name.
 
 Uploads of personal music stay on your device. Share the actual film to include that audio. Gift links carry the selection for built-in music. There is no automatic expiry or remote delete button.
 
