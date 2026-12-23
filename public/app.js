@@ -70,12 +70,19 @@ function idle(t){
  galaxy(t,(b.left+b.width*.5)*px,(b.top+b.height*(small?.58:.59))*px,Math.min(b.width*.51,b.height*.33)*px,true)
  }else galaxy(t,W*.5,H*.48,D*.73,true)
 }
-function title(s,y,alpha){
- g.save();g.globalAlpha=alpha
- let gold=g.createLinearGradient(0,H*y-D*.087,0,H*y)
- gold.addColorStop(0,'#fffdf0');gold.addColorStop(.52,'#ffe89f');gold.addColorStop(1,'#ffaeca')
- g.font='bold '+D*.088+'px Georgia,serif';g.textAlign='center';g.shadowColor='#05020e';g.shadowBlur=12;g.strokeStyle='#180d27';g.lineWidth=Math.max(3,.008*D)
- g.strokeText(s,W/2,H*y,W*.87);g.fillStyle=gold;g.fillText(s,W/2,H*y,W*.87);g.restore()
+// Keep the bright core above the name, even after playback ends.
+function closingSky(t, progress) {
+ const radius = Math.min(D * .49, H * .31)
+ galaxy(t, W / 2, H * .245, radius * progress, true)
+}
+function title(s, y, alpha) {
+ g.save()
+ g.globalAlpha = alpha
+ g.font = 'italic ' + D * .096 + 'px "Playfair Display", Georgia, serif'
+ g.textAlign = 'center'
+ g.fillStyle = '#ffb1cd'
+ g.fillText(s, W / 2, H * y, W * .86)
+ g.restore()
 }
 let noName=false,opening=8
 function finale(t){
@@ -97,14 +104,21 @@ function draw(now){
  requestAnimationFrame(draw)
  let t=start===null?-1:(now-start)/1000
  sky(now/1000)
- if(t<0){idle(now/1000);if(!$('bar').hidden)title(person,.5,1);return}
+ if(t<0){
+   if($('bar').hidden) idle(now/1000)
+   else {
+     closingSky(now/1000, 1)
+     if(!noName) title(person, .512, 1)
+   }
+   return
+ }
  if(t<opening){
    if(noName && t<2.9)galaxy(4.5+t*.1,W*.5,H*.48,D*.46*ease(t/1.45))
    else intro(t*1.54)
  }
  const phase=t-opening
  if(phase>=0){
-   if(phase>12.3)galaxy(t,W*.5,H*.46,D*.49*ease((phase-12.3)/1.1),true)
+   if(phase>12.3)closingSky(now/1000, ease((phase-12.3)/1.1))
    finale(phase)
  }
  if(phase>=15){start=null;stopClip();if(rec)rec.stop();$('bar').hidden=false;$('gate').hidden=true}
