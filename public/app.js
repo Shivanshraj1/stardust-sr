@@ -758,7 +758,7 @@ async function buildPortrait(photo,person,style){
      if(blink===0&&!style.hair&&!style.jewels?.length)return atlas
      if(blink===0&&last>=0&&t>=last&&t-last<.031)return output
      last=blink>0?-1:t
-     return colourFrame(sample(t,blink,amp,style.breeze!==false))
+     return colourFrame(sample(t,blink,amp,style.breeze!==false,style.swing!==false))
    }
  }
  return {atlas,grid,lids}
@@ -827,7 +827,7 @@ function overlay(){
    p.fillRect(i%72*4,Math.floor(i/72)*4,4,4)
  }
  p.globalAlpha=1;p.lineWidth=1.5;p.strokeStyle='#ffdb8a'
- for(const [cx,y,w,h] of draft.jewels){
+ if($("swing").checked)for(const [cx,y,w,h] of draft.jewels){
    p.beginPath();p.ellipse(cx*288,(y+h/2)*360,w*144,h*180,0,0,2*pi);p.stroke()
  }
  if($('blink').checked)for(const eye of draft.contours||[])for(const line of eye){
@@ -864,9 +864,10 @@ function paintZone(e){
  if(!stroke)return
  if(tool==='jewel'){
    const w=Math.min(.16,Math.max(.024,Math.abs(x-stroke.x)*2)),h=Math.min(.23,Math.max(.03,y-stroke.y))
+   $('swing').checked=true
    draft.jewels[stroke.index]=[stroke.x,stroke.y,w,h]
  }else{
-   $('wind').checked=true
+   if(tool==='hair')$('wind').checked=true
    const steps=Math.ceil(Math.hypot((x-stroke.x)*72,(y-stroke.y)*90))+1
    for(let n=1;n<=steps;n++){
      const u=72*(stroke.x+(x-stroke.x)*n/steps),v=90*(stroke.y+(y-stroke.y)*n/steps)
@@ -891,13 +892,33 @@ $('zones').onpointerdown=e=>{
 $('zones').onpointermove=e=>{if(stroke)paintZone(e)}
 $('zones').onlostpointercapture=()=>{stroke=null;showOptions()}
 for(const id of ['hair','erase','jewel'])$(id).onclick=()=>{tool=id;showOptions()}
-$('resetMotion').onclick=()=>{brush.fill(0);draft.jewels=[];$('wind').checked=false;showOptions()}
-$('wind').onchange=updateMotion
+$('resetMotion').onclick=()=>{brush.fill(0);draft.jewels=[];$('swing').checked=false;$('wind').checked=false;showOptions()}
+$('wind').onchange=$('swing').onchange=updateMotion
+function setEffects(enabled){
+ $('wind').checked=enabled
+ $('blink').checked=enabled&&!$('blink').disabled
+ $('swing').checked=enabled
+ updateMotion()
+}
+$('allMotion').onclick=()=>setEffects(true)
+$('noneMotion').onclick=()=>setEffects(false)
+function motionHint(){
+ if(draft.focus==='eyes'||scan?.pending)return
+ const hints=[]
+ if($('blink').disabled)hints.push('Blink needs one clear face with open eyes.')
+ if($('wind').checked&&!brush.some(Boolean))hints.push('Use Brush hair on the photo to add breeze.')
+ if($('swing').checked&&!draft.jewels.length)hints.push('Use Mark jhumka and drag down each earring.')
+ if(hints.length&&demoLook&&($('wind').checked&&!brush.some(Boolean)||$('swing').checked&&!draft.jewels.length))
+   hints.unshift('Tap Back to photo to mark missing areas.')
+ $('detectInfo').textContent=hints.join(' ')||'Effects work together. Turn any off without losing your marks.'
+}
 let demoVersion=0,demoFrame,demoModel,demoLook
 function updateMotion(){
+ motionHint()
  if(!demoLook){overlay();return}
  demoLook.blink=$('blink').checked&&PortraitMotion.valid(demoLook.contours)
  demoLook.breeze=$('wind').checked
+ demoLook.swing=$('swing').checked
 }
 
 function endDemo(){
@@ -912,7 +933,7 @@ function endDemo(){
 function selectedLook(){
  const on=draft.motion,full=draft.focus!=='eyes'
  return {...draft,hair:on&&full&&$('wind').checked&&brush.some(Boolean)?maskString():'',
-   jewels:on&&full?draft.jewels:[],contours:on?draft.contours:[],
+   jewels:on&&full&&$('swing').checked?draft.jewels:[],contours:on?draft.contours:[],
    blink:on&&$('blink').checked&&PortraitMotion.valid(draft.contours)}
 
 }
@@ -922,7 +943,10 @@ $('tryMotion').onclick=async()=>{
  const version=++demoVersion
  const look=demoLook=selectedLook()
  // Keep the detected hair map in memory when the breeze is toggled off.
- if(look.motion&&look.focus!=='eyes'&&brush.some(Boolean))look.hair=maskString()
+ if(look.motion&&look.focus!=='eyes'){
+   look.jewels=draft.jewels
+   if(brush.some(Boolean))look.hair=maskString()
+ }
  updateMotion()
  $('tryMotion').disabled=true
  $('tryMotion').textContent='Drawing the letters…'
@@ -963,7 +987,7 @@ function showOptions(){
  $('whole').setAttribute('aria-pressed',String(!closeup))
  $('eyesOnly').setAttribute('aria-pressed',String(closeup))
  $('cropTools').hidden=!closeup
- $('tools').hidden=$('wind').parentElement.hidden=closeup
+ $('bulk').hidden=$('swing').parentElement.hidden=$('tools').hidden=$('wind').parentElement.hidden=closeup
  $('editor').hidden=!draft.motion
  $('zones').hidden=!draft.motion&&!closeup
  const crop=normalCrop(draft.crop)
@@ -977,7 +1001,7 @@ function showOptions(){
  $('retryScan').hidden=!draft.motion||!scan?.failed||!!waiting
  $('editor').disabled=false
  $('tools').inert=!!waiting
- $('wind').disabled=!!waiting||!brush.some(Boolean)
+ $('bulk').inert=$('swing').disabled=$('wind').disabled=!!waiting
  $('finish').textContent=draft.motion?'Preview to continue':'Create my gift'
  $('blink').disabled=!!waiting||!PortraitMotion.valid(draft.contours)
  $('finish').disabled=draft.motion
@@ -989,7 +1013,7 @@ function showOptions(){
    $('guide').textContent='Only this strip is shared. Preview to check the framing.'
    $('detectInfo').textContent=$('blink').disabled?'No clear pair of eyes found. Using a soft reveal without blinking.':'Blink follows the detected eyelids.'
  }
- if(draft.motion&&!closeup&&!waiting&&!brush.some(Boolean))$('detectInfo').textContent+=' Brush hair to enable the breeze.'
+ if(draft.motion)motionHint()
  if(draft.motion||closeup)overlay()
 }
 let tuning
@@ -1038,6 +1062,7 @@ $('builder').onsubmit=async e=>{
  draft.jewels=draft.jewels||[]
  draft.contours=draft.contours||[]
  brush=PortraitMotion.field(draft.hair)
+ $('swing').checked=!!draft.jewels.length
  $('wind').checked=!!draft.hair
  tool='hair'
  $('sample').src=$('thumb').src

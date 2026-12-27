@@ -118,3 +118,29 @@ test('switching breeze off during playback immediately restores the unchanged so
  assert.notDeepEqual(render(4,0,.5,true),data)
  assert.deepEqual(render(4,0,.5,false),data)
 })
+test('select all with no hair mask keeps blink on while marking hair and earrings',()=>{
+ const boxes={wind:{},blink:{},swing:{}}
+ const draft={motion:true,focus:'full',jewels:[],contours:[]},brush=new Uint8Array(6480)
+ const {setEffects,selectedLook}=Function('$','draft','brush','PortraitMotion','updateMotion','maskString',
+   script.slice(script.indexOf('function setEffects'),script.indexOf("$('allMotion').onclick"))+
+   script.slice(script.indexOf('function selectedLook'),script.indexOf("$('styleBox').onclose"))+
+   'return {setEffects,selectedLook}')(id=>boxes[id],draft,brush,{valid:()=>true},()=>{},()=>'mask')
+ setEffects(true)
+ assert.ok(boxes.wind.checked&&boxes.blink.checked&&boxes.swing.checked)
+ assert.equal(selectedLook().hair,'')
+ brush[0]=200
+ draft.jewels.push([.2,.4,.05,.1])
+ for(const key of Object.keys(boxes)){
+   boxes[key].checked=false
+   const look=selectedLook()
+   assert.equal(!!look.hair,key!=='wind')
+   assert.equal(look.blink,key!=='blink')
+   assert.equal(!!look.jewels.length,key!=='swing')
+   boxes[key].checked=true
+ }
+ setEffects(false)
+ assert.ok(Object.values(boxes).every(b=>!b.checked))
+ setEffects(true)
+ assert.equal(selectedLook().hair,'mask')
+ assert.equal(selectedLook().jewels.length,1)
+})

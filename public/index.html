@@ -145,7 +145,9 @@ dialog button.secondary{border:0;background:none;color:#efc1dc}
 #editor{margin:10px auto;border:0;padding:0;min-width:0;width:100%}
 #editor legend{font-size:13px;color:#ffc6da;margin:auto}
 #tools{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
-#tools button{padding:8px;font-size:13px;width:auto;margin:4px 0}
+#bulk button,#tools button{padding:8px;font-size:13px;width:auto;margin:4px 0}
+#bulk button{padding:10px 12px;color:#ffcbdf}
+#tools{margin-top:10px;border-top:1px solid #ffffff24;padding-top:6px}
 #tools [aria-pressed=true]{background:#ffcbdf;color:#211126}
 #editor .exportChoice{display:inline-flex;width:auto;margin:2px 4px;padding:4px}
 #align{width:min(280px,69vw,39dvh)}
@@ -305,10 +307,12 @@ dialog button.secondary{border:0;background:none;color:#efc1dc}
 <div class="ends"><span>Larger letters</span><span>Finer detail</span></div>
 <button id="tryMotion" class="secondary">Preview transition</button><p id="guide" aria-live="polite"></p>
 <fieldset id="editor" hidden><legend>Portrait motion</legend>
-<div id="tools"><button id="hair">Hair</button><button id="erase">Erase</button><button id="jewel">Jhumka</button><button id="resetMotion">Clear</button></div>
+<div id="bulk"><button type="button" id="allMotion">Select all effects</button><button type="button" id="noneMotion">Turn all off</button></div>
 <label class="exportChoice"><input id="wind" type="checkbox">Hair breeze</label>
 <label class="exportChoice"><input id="blink" type="checkbox">Gentle blink</label>
-<p id="detectInfo" class="note"></p><button class="secondary" id="retryScan" hidden>Retry face scan</button></fieldset>
+<label class="exportChoice"><input id="swing" type="checkbox">Jhumka swing</label>
+<div id="tools"><button id="hair">Brush hair</button><button id="erase">Erase hair</button><button id="jewel">Mark jhumka</button><button id="resetMotion">Clear marks</button></div>
+<p id="detectInfo" class="note" aria-live="polite"></p><button class="secondary" id="retryScan" hidden>Retry face scan</button></fieldset>
 
 <label class="exportChoice"><input type="checkbox" id="sparkle" checked>Soft chimes for the opening</label>
 <label class="exportChoice"><input id="locked" type="checkbox">Require a secret code</label>

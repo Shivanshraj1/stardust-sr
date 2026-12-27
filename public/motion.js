@@ -69,7 +69,7 @@ const PortraitMotion=(()=>{
          const safety=smooth((Math.hypot((x-cx)/rx,(y-cy)/ry)-.94)*6)
          data[i]=Math.round(255*smooth((confidence-.64)/.31)*safety)
        }
-       if(data.some(x=>x>120))result.mask=btoa(String.fromCharCode(...data))
+       if(data.some(x=>x>32))result.mask=btoa(String.fromCharCode(...data))
      }finally{seg.close()}
    }catch{ /* Retain usable eyelids when segmentation is unavailable. */ }
    return result
@@ -119,13 +119,13 @@ const PortraitMotion=(()=>{
        out[j+k]=shade*((source[i]*(1-dx)+source[i+4]*dx)*(1-dy)+(source[i+w*4]*(1-dx)+source[i+w*4+4]*dx)*dy)
      }
    }
-   return (time,blink,amp,breeze=true)=>{
+   return (time,blink,amp,breeze=true,swingOn=true)=>{
      out.set(source)
      const wind=smooth((time-2.15)/.72)*smooth((12.35-time)/.72)
      const pendulum=wind*(Math.sin(time*3.45)+blink*.26)
      const waves=Array.from({length:h},(_,y)=>wind*(.88+amp*.12)*(.8*Math.sin(time*1.82-y/h*3)+.3*Math.sin(time*3.1-y/h*6)))
      for(const [x,y,drift,swing] of moving){
-       const dx=swing?swing*pendulum:breeze?drift*waves[y]:0
+       const dx=swingOn&&swing?swing*pendulum:breeze?drift*waves[y]:0
        sample(x,y,x-dx,y,1)
      }
      if(blink>0)for(const [x,top,bottom] of columns){
