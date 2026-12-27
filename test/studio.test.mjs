@@ -144,3 +144,14 @@ test('select all with no hair mask keeps blink on while marking hair and earring
  assert.equal(selectedLook().hair,'mask')
  assert.equal(selectedLook().jewels.length,1)
 })
+test('particle budget covers every row of dense lettering and the descender',()=>{
+ const sample=Function(script.slice(script.indexOf('function sampleName'),script.indexOf('const nameFont'))+';return sampleName')()
+ const ink=new Uint8Array(1000*260*4)
+ for(let y=30;y<230;y++)for(let x=0;x<(y<170?720:28);x++)ink[(y*1000+x)*4+3]=255
+ const dots=sample(ink,1000,260,5400)
+ assert.equal(dots.length,5400)
+ const rows=new Set(dots.map(([,y])=>Math.floor(y*500+130)))
+ assert.equal(rows.size,200)
+ assert.ok(rows.has(229))
+ assert.deepEqual(sample(new Uint8Array(4),1,1,5400),[[0,0]])
+})

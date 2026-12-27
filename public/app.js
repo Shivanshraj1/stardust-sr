@@ -24,17 +24,55 @@ function sky(t){
  for(let [x,y,a,z] of stars){g.globalAlpha=.44+.33*Math.sin(t*1.3+a);let l=(.35+z)*px;let X=x*W+rx*z*24,Y=y*H+ry*z*20+5*Math.sin(t+a);g.fillRect(X,Y,l,l);if(z>.975){g.fillRect(X-3*l,Y,7*l,.5*l);g.fillRect(X,Y-3*l,.5*l,7*l)}}
  g.globalAlpha=1
 }
+// Sample the entire ink area even when the glyphs contain more pixels than stars.
+function sampleName(data,width,height,count){
+ const ink=[]
+ for(let i=0;i<width*height;i++)if(data[4*i+3]>100)ink.push(i)
+ if(!ink.length)return [[0,0]]
+ return Array.from({length:count},(_,i)=>{
+   const k=ink[Math.floor((i+.5)*ink.length/count)]
+   return [(k%width+.5-width/2)/(width/2),(Math.floor(k/width)+.5-height/2)/(width/2)]
+ })
+}
+const nameFont='bold 152px Georgia,serif'
 function nameShape(){
- letters=Array.from(person.toUpperCase().replace(/\s/g,''));dots=[]
+ letters=[];dots=[[0,0]]
+ if(noName)return
  const c=surface(1000,260),p=c.getContext('2d')
- p.fillStyle='white';p.textAlign='center';p.font='bold 152px Georgia,serif'
- const m=p.measureText(person)
- const fit=Math.min(1,944/Math.max(1,m.width,m.actualBoundingBoxLeft+m.actualBoundingBoxRight),232/Math.max(1,m.actualBoundingBoxAscent+m.actualBoundingBoxDescent))
- p.translate(500,130);p.scale(fit,fit)
- p.fillText(person,0,(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2)
- const d=p.getImageData(0,0,1000,260).data
- for(let y=0;y<260;y+=2)for(let x=0;x<1000;x+=2)if(d[(y*1000+x)*4+3]>100)dots.push([(x-500)/500,(y-130)/500])
- if(noName)dots=[];if(!dots.length)dots=[[0,0]]
+ p.fillStyle='white';p.textAlign='left';p.font=nameFont
+ const chars=typeof Intl.Segmenter==='function'?Array.from(new Intl.Segmenter().segment(person),s=>s.segment):Array.from(person)
+ let x=0,left=0,right=0,top=0,bottom=0
+ for(const char of chars){
+   const m=p.measureText(char)
+   left=Math.min(left,x-m.actualBoundingBoxLeft)
+   right=Math.max(right,x+m.actualBoundingBoxRight)
+   top=Math.max(top,m.actualBoundingBoxAscent)
+   bottom=Math.max(bottom,m.actualBoundingBoxDescent)
+   letters.push({char,x})
+   x+=m.width
+ }
+ const fit=Math.min(1,944/Math.max(1,right-left),232/Math.max(1,top+bottom))
+ for(const letter of letters){
+   letter.x=(letter.x-(left+right)/2)*fit
+   letter.y=(top-bottom)*fit/2
+   letter.fit=fit
+ }
+ p.translate(500,130)
+ paintName(p,1.25,0)
+ dots=sampleName(p.getImageData(0,0,c.width,c.height).data,c.width,c.height,points.length)
+}
+function paintName(ctx,t,merge){
+ ctx.font=nameFont
+ ctx.textAlign='left'
+ letters.forEach(({char,x,y,fit},i)=>{
+   const u=ease((t-.46*i/letters.length)/.74)
+   ctx.save()
+   ctx.globalAlpha=u*(1-merge)
+   ctx.translate(x,y+(1-u)*152)
+   ctx.scale(fit,fit)
+   ctx.fillText(char,0,0)
+   ctx.restore()
+ })
 }
 function galaxy(t,cx,cy,r,idle=false){
  let h=idle?1:ease((t-3.05)/1.8),m=idle?1:ease((t-5.7)/1.65),n=idle?0:ease((t-8.5)/1.65),out=idle?0:ease((t-11)/1.2)
@@ -51,8 +89,8 @@ function galaxy(t,cx,cy,r,idle=false){
  let l=Math.max(1,r*(.0015+z**3*.006)*scale)
  g.fillStyle=n>.45?(i<750?'#48d7ad':z>.74?'#ffc7ad':'#ff5386'):m>.5?(z>.78?'#fff1da':i%3===1?'#ff779f':i%3===2?'#b66bff':'#869eff'):z>.66?'#ffe5c9':'#ff638d'
  g.globalAlpha=(.29+.65*z)*(1-out)*(idle?1:ease((t-1.25)/1.5))
- const depthScale=idle?1:1+.19*depth*Math.cos(t*2)
- g.fillRect(X*r*(1+out*2)*depthScale,Y*r*(1+out*2)*depthScale,l,l)
+ const depthScale=idle?1:1+.19*h*depth*Math.cos(t*2)
+ g.fillRect(X*r*(1+out*2)*depthScale-l/2,Y*r*(1+out*2)*depthScale-l/2,l,l)
  }
  g.restore()
 }
@@ -62,22 +100,11 @@ function intro(t) {
  if(t>=1.25) galaxy(t,W/2,H*.48,D*.46)
  if(merge===1)return
  g.save()
- g.textAlign='center'
  g.fillStyle='#ffe3ef'
- g.font='bold '+D*.14+'px Georgia,serif'
- const chars=typeof Intl.Segmenter==='function'?Array.from(new Intl.Segmenter().segment(person),s=>s.segment):Array.from(person)
- const widths=chars.map(c=>g.measureText(c).width)
- const total=widths.reduce((a,b)=>a+b,0)
- const scale=Math.min(1,D*.85/total)
  g.translate(W/2,H*.48)
+ const scale=D*.46/500
  g.scale(scale,scale)
- let x=-total/2
- chars.forEach((c,i)=>{
-   const u=ease((t-.46*i/chars.length)/.74)
-   g.globalAlpha=u*(1-merge)
-   g.fillText(c,x+widths[i]/2,D*(.046+(1-u)*.14)/scale)
-   x+=widths[i]
- })
+ paintName(g,t,merge)
  g.restore()
 }
 const surface=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})
