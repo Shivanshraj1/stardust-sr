@@ -79,3 +79,42 @@ test('browser policy restricts cameras, scripts and embedding',()=>{
  assert.doesNotMatch(headers['Content-Security-Policy'].split(';')[1],/ 'unsafe-inline'| 'unsafe-eval'/)
  assert.doesNotMatch(script+camera,/\.innerHTML\s*=|document\.write\(/)
 })
+
+const gridCode=script.slice(script.indexOf('function letterGrid'),script.indexOf('async function buildPortrait'))
+const {letterGrid,stampLetters}=Function(cropFns+gridCode+';return {letterGrid,stampLetters}')()
+test('merge boundaries align with complete letter cells at every density',()=>{
+ for(let density=0;density<5;density++){
+   const grid=letterGrid(false,density)
+   const {tile,cell,cols,rows}=grid
+   assert.equal(tile%cell,0)
+   assert.equal(grid.length*tile**2,cols*rows*cell**2)
+   for(const [,,x,y] of grid){
+     assert.equal(x%cell,0);assert.equal(y%cell,0)
+     assert.ok(x+tile<=cols*cell&&y+tile<=rows*cell)
+   }
+   const eye=letterGrid(true,density)
+   assert.equal(eye.tile,eye.cell)
+   assert.ok(Number.isInteger(eye.rows))
+ }
+})
+test('wide and tall characters stay inside the grid, including the final row',()=>{
+ const metrics={actualBoundingBoxLeft:10,actualBoundingBoxRight:120,actualBoundingBoxAscent:105,actualBoundingBoxDescent:27}
+ for(const eyes of [true,false])for(let d=0;d<5;d++){
+   const grid=letterGrid(eyes,d)
+   let count=0
+   const canvas={fillRect(){},measureText:()=>metrics,fillText(char,x,y){
+     const ratio=parseFloat(this.font.split(' ')[1])/100
+     assert.ok(x%grid.cell>=ratio*10&&x%grid.cell+ratio*120<grid.cell)
+     assert.ok(y%grid.cell>=ratio*105&&y%grid.cell+ratio*27<grid.cell)
+     count++
+   }}
+   stampLetters(canvas,['A','ग','É'],grid)
+   assert.equal(count,grid.cols*grid.rows)
+ }
+})
+test('switching breeze off during playback immediately restores the unchanged source',()=>{
+ const data=Uint8ClampedArray.from({length:96*120*4},(_,i)=>i%223)
+ const render=motion.make(data,96,120,{hair:btoa(String.fromCharCode(...new Uint8Array(6480).fill(255)))})
+ assert.notDeepEqual(render(4,0,.5,true),data)
+ assert.deepEqual(render(4,0,.5,false),data)
+})

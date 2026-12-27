@@ -26,9 +26,14 @@ function sky(t){
 }
 function nameShape(){
  letters=Array.from(person.toUpperCase().replace(/\s/g,''));dots=[]
- let c=surface(1000,200),p=c.getContext('2d');p.fillStyle='white';p.textAlign='center';p.font='bold 152px Georgia,serif';p.fillText(person,500,150,960)
- let d=p.getImageData(0,0,1000,200).data
- for(let y=0;y<200;y+=2)for(let x=0;x<1000;x+=2)if(d[(y*1000+x)*4+3]>100)dots.push([(x-500)/500,(y-100)/500])
+ const c=surface(1000,260),p=c.getContext('2d')
+ p.fillStyle='white';p.textAlign='center';p.font='bold 152px Georgia,serif'
+ const m=p.measureText(person)
+ const fit=Math.min(1,944/Math.max(1,m.width,m.actualBoundingBoxLeft+m.actualBoundingBoxRight),232/Math.max(1,m.actualBoundingBoxAscent+m.actualBoundingBoxDescent))
+ p.translate(500,130);p.scale(fit,fit)
+ p.fillText(person,0,(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2)
+ const d=p.getImageData(0,0,1000,260).data
+ for(let y=0;y<260;y+=2)for(let x=0;x<1000;x+=2)if(d[(y*1000+x)*4+3]>100)dots.push([(x-500)/500,(y-130)/500])
  if(noName)dots=[];if(!dots.length)dots=[[0,0]]
 }
 function galaxy(t,cx,cy,r,idle=false){
@@ -147,15 +152,20 @@ function paintPortrait(t,g,W,H,style,atlas,grid,lids,preview){
    const frame=typeof lids==='function'?lids(t,blink,amp):atlas
    const height=96*grid.aspect
    g.save()
-   // A curved aperture opens around the detected eyes without stretching them.
-   g.beginPath()
-   const edge=height*.5*open,arc=height*.44*open*(1-open)
-   g.moveTo(-48,-edge);g.quadraticCurveTo(0,-edge-arc,48,-edge)
-   g.lineTo(48,edge);g.quadraticCurveTo(0,edge+arc,-48,edge)
-   g.closePath();g.clip()
+   // Open from the centre, revealing every character as a complete unit.
    const zoom=1+.055*(1-open)
    g.scale(zoom,zoom)
-   g.drawImage(frame,-48,-height/2,96,height)
+   if(open===1)g.drawImage(frame,-48,-height/2,96,height)
+   else if(open>0){
+     const {cell,cols,rows}=grid
+     const dx=96/cols,dy=height/rows
+     for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+       const u=(x+.5)/cols-.5,v=(y+.5)/rows-.5
+       const delay=.66*Math.abs(v)*2+.22*(2*u)**2
+       const f=ease((open-delay)/.12)
+       if(f>0)g.drawImage(frame,x*cell,y*cell,cell,cell,96*u-dx*f/2,height*v-dy*f/2,dx*f,dy*f)
+     }
+   }
    g.restore()
  }else if(scatter===0){
    // Animate the source pixels before applying the name stencil.
@@ -170,8 +180,8 @@ function paintPortrait(t,g,W,H,style,atlas,grid,lids,preview){
      const r=radius*D*zoom*(leave?.49:.39)
      const dx=Math.cos(a)*r
      const dy=Math.sin(a)*r*(leave?.32:.95)+(leave?-.19:.045)*H*zoom
-     const w=1.6*(1-u*u)
-     if(w>.012)g.drawImage(atlas,sx,sy,16,16,x+(dx-x)*u-w/2,y+(dy-y)*u-w/2,w,w)
+     const w=grid.step*(1-u*u)
+     if(w>.012)g.drawImage(atlas,sx,sy,grid.tile,grid.tile,x+(dx-x)*u-w/2,y+(dy-y)*u-w/2,w,w)
    }
  }
  g.restore()
@@ -415,6 +425,20 @@ async function soundtrack(chime){
  if(song)layer(song,opening,personalClip?.offset??+seek.value,15,.82,.86,1)
  return offline.startRendering()
 }
+function beginLoading(exporting=false){
+ const panel=$('preparing'),caption=$('progressNote')
+ caption.textContent=exporting?'Putting your film together':'Gathering the letters of their name'
+ panel.oncancel=e=>e.preventDefault()
+ panel.showModal()
+ const change=setTimeout(()=>caption.textContent=exporting?'Adding the finishing touches':'Bringing the portrait to life',1700)
+ const late=setTimeout(()=>{
+   if(exporting)panel.close()
+   else caption.textContent='Saving your gift link…'
+ },4000)
+ return {minimum:new Promise(resolve=>setTimeout(resolve,3450)),close(){
+   clearTimeout(change);clearTimeout(late);panel.close()
+ }}
+}
 let encoding=false
 async function renderFile(short,share,chime){
  const wasHidden=$('make').hidden
@@ -461,6 +485,7 @@ async function play(save=false,short=false,share=false){
  measureMusic()
  rendering=false
  if(save){
+ const loading=beginLoading(true)
  try{
  C.width=W=1080;C.height=H=1920;D=W;px=2
  const mp4=window.MediaRecorder?.isTypeSupported('video/mp4') && /iPhone|iPad|Macintosh/.test(navigator.userAgent)
@@ -487,6 +512,7 @@ async function play(save=false,short=false,share=false){
  }
  document.body.classList.add('recording');r.start(1000);msg('Preparing your film · keep this tab open')
  }catch{rec=null;document.body.classList.remove('recording');resize();msg('Recording unavailable in this browser. Try Chrome.');return}
+ finally{if(encoding||rec)loading.minimum.then(()=>loading.close());else loading.close()}
  }
  $('bar').hidden=true;$('make').hidden=true;ambient.hidden=true;nameShape();window.scrollTo(0,0)
  audioAt(+seek.value,false,opening)
@@ -660,6 +686,38 @@ async function prepare(){
  atlas?.close?.()
  atlas=next.atlas;grid=next.grid;lids=next.lids
 }
+function letterGrid(eyes,density){
+ const cols=(eyes?[48,64,80,96,120]:[72,96,120,144,168])[validDensity(density)]
+ const rows=Math.round(cols*(eyes?.4:1.25))
+ const cell=Math.max(8,Math.round(960/cols))
+ const group=eyes?1:cols===72?1:cols<=120?2:3
+ const grid=Object.assign([],{cols,rows,cell,aspect:rows/cols,tile:group*cell,step:96*group/cols})
+ if(!eyes)for(let y=0;y<rows;y+=group)for(let x=0;x<cols;x+=group){
+   const i=grid.length
+   grid.push([(x+group/2)*96/cols-48,(y+group/2)*96/cols-60,x*cell,y*cell,i*2.39996%6.283185,Math.sqrt((i*.754877666)%1),(i*37%101)*.0036])
+ }
+ return grid
+}
+function stampLetters(a,chars,grid){
+ const {cell,cols,rows}=grid
+ a.fillStyle='#333';a.fillRect(0,0,cols*cell,rows*cell)
+ a.fillStyle='#fff';a.textAlign='left';a.textBaseline='alphabetic'
+ a.font='bold 100px monospace'
+ const stamps=chars.map(char=>{
+   const m=a.measureText(char)
+   const width=m.actualBoundingBoxLeft+m.actualBoundingBoxRight
+   const height=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent
+   const size=Math.min(cell*1.08,(cell-1)*100/Math.max(1,width,height))
+   return [char,size,cell/2+(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)*size/200,cell/2+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)*size/200]
+ })
+ // Batch identical letters to avoid switching fonts at every cell.
+ for(let k=0;k<stamps.length;k++){
+   const [char,size,left,base]=stamps[k]
+   a.font='bold '+size+'px monospace'
+   for(let y=0;y<rows;y++)for(let x=(k+stamps.length-y%stamps.length)%stamps.length;x<cols;x+=stamps.length)
+     a.fillText(char,x*cell+left,y*cell+base)
+ }
+}
 async function buildPortrait(photo,person,style){
  const im=await read(photo),width=432,height=540,c=surface(width,height),p=c.getContext('2d')
  p.drawImage(im,0,0,width,height)
@@ -667,25 +725,12 @@ async function buildPortrait(photo,person,style){
  const eyes=style.focus==='eyes'
  const crop=eyes?normalCrop(style.crop):{x:.5,y:.5,width:1,height:1}
  const source=[(crop.x-crop.width/2)*width,(crop.y-crop.height/2)*height,crop.width*width,crop.height*height]
- const cols=(eyes?[48,64,80,96,120]:[72,96,120,144,168])[validDensity(style.density)]
- const aw=960,ah=eyes?384:1200,cell=aw/cols
+ const grid=letterGrid(eyes,style.density)
+ const aw=grid.cols*grid.cell,ah=grid.rows*grid.cell
  const letters=person.toUpperCase().replace(/\s/g,'')
  const chars=typeof Intl.Segmenter==='function'?Array.from(new Intl.Segmenter().segment(letters),v=>v.segment):Array.from(letters)
- const grid=[]
- grid.aspect=ah/aw
- const sheet=surface(aw,ah),a=sheet.getContext('2d')
- a.font='bold '+cell*1.11+'px monospace';a.textAlign='center';a.textBaseline='middle'
- a.fillStyle='#333';a.fillRect(0,0,aw,ah)
- a.fillStyle='#fff'
- for(let y=0;y<Math.ceil(ah/cell);y++){
-   for(let x=0;x<cols;x++)a.fillText(chars[(x+y)%chars.length],(x+.5)*cell,(y+.5)*cell,cell)
-   if(y%60===59)await new Promise(resolve=>setTimeout(resolve,0))
- }
- // A fixed number of tiles keeps transition cost independent of letter density.
- if(!eyes)for(let y=0;y<75;y++)for(let x=0;x<60;x++){
-   const i=y*60+x
-   grid.push([x*1.6-47.2,y*1.6-59.2,x*16,y*16,i*2.39996%6.283185,Math.sqrt((i*7919%4501)/4501),(i*37%101)*.0036])
- }
+ const sheet=surface(aw,ah)
+ stampLetters(sheet.getContext('2d'),chars,grid)
  const output=surface(aw,ah),o=output.getContext('2d')
  const pixels=p.createImageData(width,height)
  function colourFrame(data){
@@ -706,14 +751,14 @@ async function buildPortrait(photo,person,style){
  colourFrame(d)
  const atlas=typeof createImageBitmap==='function'?await createImageBitmap(output):await read(output.toDataURL())
  let lids=null
- if(style.motion&&(style.hair||style.jewels?.length||style.blink)){
+ if(style.motion&&(style.hair||style.jewels?.length||style.blink||PortraitMotion.valid(style.contours))){
    const sample=PortraitMotion.make(d,width,height,style)
    let last=-1
    lids=(t,blink,amp)=>{
      if(blink===0&&!style.hair&&!style.jewels?.length)return atlas
      if(blink===0&&last>=0&&t>=last&&t-last<.031)return output
      last=blink>0?-1:t
-     return colourFrame(sample(t,blink,amp))
+     return colourFrame(sample(t,blink,amp,style.breeze!==false))
    }
  }
  return {atlas,grid,lids}
@@ -847,13 +892,19 @@ $('zones').onpointermove=e=>{if(stroke)paintZone(e)}
 $('zones').onlostpointercapture=()=>{stroke=null;showOptions()}
 for(const id of ['hair','erase','jewel'])$(id).onclick=()=>{tool=id;showOptions()}
 $('resetMotion').onclick=()=>{brush.fill(0);draft.jewels=[];$('wind').checked=false;showOptions()}
-$('wind').onchange=()=>showOptions()
-let demoVersion=0,demoFrame,demoModel
+$('wind').onchange=updateMotion
+let demoVersion=0,demoFrame,demoModel,demoLook
+function updateMotion(){
+ if(!demoLook){overlay();return}
+ demoLook.blink=$('blink').checked&&PortraitMotion.valid(demoLook.contours)
+ demoLook.breeze=$('wind').checked
+}
+
 function endDemo(){
  demoVersion++
  cancelAnimationFrame(demoFrame)
  demoModel?.atlas.close?.()
- demoModel=null
+ demoModel=null;demoLook=null
  $('motionSample').hidden=true
  $('tryMotion').textContent='Preview transition'
  $('tryMotion').disabled=false
@@ -865,12 +916,14 @@ function selectedLook(){
    blink:on&&$('blink').checked&&PortraitMotion.valid(draft.contours)}
 
 }
-$('styleBox').onclose=endDemo
+$('styleBox').onclose=()=>{clearTimeout(tuning);tuning=0;endDemo()}
 $('tryMotion').onclick=async()=>{
  if(demoModel){showOptions();return}
  const version=++demoVersion
- const look=selectedLook()
- $('editor').disabled=true
+ const look=demoLook=selectedLook()
+ // Keep the detected hair map in memory when the breeze is toggled off.
+ if(look.motion&&look.focus!=='eyes'&&brush.some(Boolean))look.hair=maskString()
+ updateMotion()
  $('tryMotion').disabled=true
  $('tryMotion').textContent='Drawing the letters…'
  try{
@@ -922,18 +975,21 @@ function showOptions(){
  if(draft.motion&&!scan)detectPhoto()
  const waiting=draft.motion&&scan?.pending
  $('retryScan').hidden=!draft.motion||!scan?.failed||!!waiting
- $('editor').disabled=!!waiting
+ $('editor').disabled=false
+ $('tools').inert=!!waiting
+ $('wind').disabled=!!waiting||!brush.some(Boolean)
  $('finish').textContent=draft.motion?'Preview to continue':'Create my gift'
- $('blink').disabled=!PortraitMotion.valid(draft.contours)
+ $('blink').disabled=!!waiting||!PortraitMotion.valid(draft.contours)
  $('finish').disabled=draft.motion
  $('tryMotion').disabled=!!waiting
  for(const id of ['hair','erase','jewel'])$(id).setAttribute('aria-pressed',String(tool===id))
  $('guide').textContent=!draft.motion?'A slow camera move over your letter portrait.':waiting?'Finding hair and open eyes on your device…':tool==='jewel'?'Drag from the top pin to a lower corner of each earring. Preview to check the swing.':"Brush over hair only. Mint shows the breeze. Preview before creating your gift."
- $('detectInfo').textContent=waiting?'':scan?.failed?'Automatic detection unavailable. Brush the hair by hand. Blinking is off.':!scan?.data?.single?'No single clear face. Brush hair by hand. Blinking is off.':$('blink').disabled?'Eyes unclear. Blinking is off.':'Gold outlines mark the detected eyelids.'
+ $('detectInfo').textContent=waiting?'Scanning the photo…':scan?.failed?'Automatic detection unavailable. Brush the hair by hand. Blinking is off.':!scan?.data?.single?'No single clear face. Brush hair by hand. Blinking is off.':$('blink').disabled?'Eyes unclear. Blinking is off.':'Gold outlines mark the detected eyelids.'
  if(closeup&&!waiting){
    $('guide').textContent='Only this strip is shared. Preview to check the framing.'
    $('detectInfo').textContent=$('blink').disabled?'No clear pair of eyes found. Using a soft reveal without blinking.':'Blink follows the detected eyelids.'
  }
+ if(draft.motion&&!closeup&&!waiting&&!brush.some(Boolean))$('detectInfo').textContent+=' Brush hair to enable the breeze.'
  if(draft.motion||closeup)overlay()
 }
 let tuning
@@ -963,7 +1019,7 @@ for(const [id,field,val] of [['colour','mono',false],['mono','mono',true],['stil
    else showOptions()
  }
 }
-$('blink').onchange=showOptions
+$('blink').onchange=updateMotion
 $('addPhoto').onclick=()=>{$('missing').close();$('file').click()}
 $('later').onclick=()=>$('missing').close()
 $('cancelStyle').onclick=()=>$('styleBox').close()
@@ -993,7 +1049,9 @@ $('builder').onsubmit=async e=>{
 $('finish').onclick=async()=>{
  if($('finish').disabled||$('styleBox').inert)return
  $('styleBox').inert=true
- $('finish').disabled=true;$('finish').textContent='Preparing your gift…'
+ $('finish').disabled=true
+ const loading=beginLoading()
+
  person=$('name').value.trim()
  endDemo()
  style={...selectedLook(),chimes:$('sparkle').checked,track:$('songs').value,offset:+seek.value}
@@ -1001,13 +1059,13 @@ $('finish').onclick=async()=>{
  style.eyes.sort((a,b)=>a[0]-b[0])
  try{
    if(style.chimes||buffer) initAudio().catch(()=>{})
-   await prepare();await generate()
+   await Promise.all([loading.minimum,prepare().then(generate)])
    $('frameLook').textContent=(style.focus==='eyes'?'Eyes only':'Full face')+' · '+(style.mono?'Black & white':'Colour')+' · '+(style.motion?'Animated':'Simple 3D')
    if(personalClip)$('frameLook').textContent+=' · Your song is included in the download'
    $('links').hidden=false
    $('links').scrollIntoView({behavior:'smooth',block:'center'})
  }catch{msg('Open in a secure browser and try again.')}
- finally{$('styleBox').inert=false;$('styleBox').close();$('finish').disabled=false;$('finish').textContent='Create my gift'}
+ finally{loading.close();$('styleBox').inert=false;$('styleBox').close();$('finish').disabled=false;$('finish').textContent='Create my gift'}
 }
 $('preview').onclick=()=>{
  openGate()

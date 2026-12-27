@@ -171,6 +171,36 @@ dialog button.secondary{border:0;background:none;color:#efc1dc}
 #align #zones{cursor:crosshair}
 #cameraBox button,#styleBox button{touch-action:manipulation}
 @media(max-width:370px){#styleBox{padding:12px}.pair button{font-size:13px}}
+/* Keep native label activation, also on touchscreens. */
+.exportChoice,#editor .exportChoice,#styleBox .exportChoice,.bar .exportChoice{
+ min-height:46px;padding:9px 10px;margin:3px auto;touch-action:manipulation;
+ cursor:pointer;user-select:none;-webkit-user-select:none;border-radius:14px;
+}
+.exportChoice input[type=checkbox]{appearance:auto;display:block;flex:0 0 23px;width:23px;height:23px;margin:0;
+ padding:0;transition:none;accent-color:#ffc0d6;cursor:pointer;touch-action:manipulation}
+.exportChoice:has(:checked){background-color:#ffc2da10;color:#ffe3ed}
+.exportChoice:has(:disabled){opacity:.62;cursor:default}
+.exportChoice input:focus-visible{outline:2px solid #ffc2da;outline-offset:3px}
+#editor .exportChoice{font-size:13px;gap:7px;margin:3px 1px}
+#styleBox{overflow-anchor:none;scrollbar-gutter:stable}
+#preparing{width:min(88vw,410px);overflow:hidden;border:1px solid #f4c8df32;padding:32px 12px 36px;
+ background:radial-gradient(ellipse at 50% 35%,#492946 0%,#251935 40%,#150f26 85%);box-shadow:0 30px 90px #040212aa}
+#preparing[open]{animation:arrive .42s ease-out both}
+#preparing::backdrop{background:#060413d9;backdrop-filter:blur(10px)}
+#preparing svg{display:block;width:100%;height:auto;overflow:visible}
+#preparing path{fill:none;stroke:url(#mist);stroke-width:1.15;stroke-linecap:round;transform-origin:center;animation:sway 3.2s ease-in-out infinite alternate}
+#preparing path:nth-of-type(2){animation-delay:-1.4s;opacity:.66}
+#preparing path:nth-of-type(3){animation-delay:-2.5s;opacity:.48}
+#preparing .spark{fill:#ffe2ee;transform-origin:180px 52px;filter:drop-shadow(0 0 7px #ff9dc9);animation:shimmer 1.7s ease-in-out alternate infinite}
+#preparing h2{font-size:clamp(22px,6vw,30px);margin:4px 0 9px;color:#fff2ec;line-height:1.22}
+#progressNote{font:14px system-ui;color:#dbc9e5;margin:0}
+#preparing .trail{height:2px;width:45%;margin:24px auto 0;background:#ffdae31c;border-radius:99px;overflow:hidden}
+.trail:before{content:'';display:block;width:55%;height:100%;background:linear-gradient(90deg,transparent,#ffc4e1,transparent);animation:glide 1.9s ease-in-out infinite}
+@keyframes glide{from{transform:translateX(-100%)}to{transform:translateX(200%)}}
+@keyframes arrive{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes sway{from{transform:scaleY(.6) rotate(-3deg)}to{transform:scaleY(1.25) rotate(3deg)}}
+@keyframes shimmer{from{transform:scale(.76);opacity:.7}to{transform:scale(1.13);opacity:1}}
+@media(prefers-reduced-motion:reduce){#preparing,#preparing *,#preparing .trail:before{animation:none!important}}
 </style>
 <canvas></canvas><div id="curtain" aria-hidden="true"><svg viewBox="0 0 156 103"><path pathLength="1" d="M78 3 Q80 46 116 51 Q80 55 78 97 Q75 55 40 51 Q75 46 78 3Z"/><ellipse pathLength="1" cx="78" cy="52" rx="74" ry="16" transform="rotate(-23 78 52)"/><path pathLength="1" d="M39 13v16m-8-8h16M123 65v22m-11-11h22"/></svg><strong>Stardust</strong><small>by SR</small></div>
 <header><a href="https://github.com/Shivanshraj1" target="_blank" rel="noopener noreferrer" aria-label="Visit SR on GitHub" title="Shivansh Rajput on GitHub">SR<span>↗</span></a></header>
@@ -242,7 +272,17 @@ dialog button.secondary{border:0;background:none;color:#efc1dc}
 <small>JUST FOR YOU</small><h1>A little <em>secret</em></h1><p id="giftState" hidden>Unwrapping your surprise…</p><button id="retryGift" hidden>Try again</button><form id="unlock"><input id="secret" autocapitalize="off" spellcheck="false" placeholder="Enter secret code" aria-label="Enter secret code" required autocomplete="off"><button class="primary">Untie the ribbon</button><p id="error" role="alert">Enter the code sent with your link</p></form></main>
 <div class="bar" id="bar" hidden><label class="exportChoice"><input type="checkbox" checked id="showName">Show name in download</label><button id="again">Replay</button><button id="save">Download film</button><button id="shortEnd">Portrait only</button><button id="sendVideo">Share film</button><button id="send">Copy link</button><a href="./" id="new">Make yours</a></div>
 <button id="soundTap" hidden>♫ Tap for sound</button><div id="status" role="status"></div>
-<dialog id="missing" aria-labelledby="need">
+<dialog id="preparing" aria-labelledby="prepareTitle" aria-describedby="progressNote">
+<svg aria-hidden="true" viewBox="0 0 360 100">
+<defs><linearGradient id="mist"><stop stop-color="#dfa8fa" stop-opacity="0"/><stop offset=".48" stop-color="#fff2cc"/><stop offset=".63" stop-color="#ffb4d2"/><stop offset="1" stop-color="#dfa8fa" stop-opacity="0"/></linearGradient></defs>
+<path d="M2 52 C70 4 110 91 180 52 S290 17 358 52"/>
+<path d="M2 48 C78 103 120 14 180 52 S297 95 358 44"/>
+<path d="M2 58 C80 20 134 73 180 52 S290 76 358 49"/>
+<polygon class="spark" points="180,32 184,48 196,52 184,56 180,72 176,56 164,52 176,48"/>
+</svg>
+<h2 id="prepareTitle">Preparing your video<br>with care</h2>
+<p id="progressNote" role="status"></p><div class="trail"></div></dialog>
+<dialog id="missing"  aria-labelledby="need">
 <h2 id="need">One little thing…</h2><p id="reminder"></p><button class="primary" id="addPhoto">Pick their picture</button><button class="secondary" id="later">Maybe later</button></dialog>
 <dialog id="cameraBox" aria-labelledby="cameraTitle">
 <h2 id="cameraTitle">Find your light</h2>
