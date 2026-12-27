@@ -150,6 +150,27 @@ dialog button.secondary{border:0;background:none;color:#efc1dc}
 #editor .exportChoice{display:inline-flex;width:auto;margin:2px 4px;padding:4px}
 #align{width:min(280px,69vw,39dvh)}
 #detectInfo{margin:4px}
+#cameraStart{margin:12px 0 0;background:#ffffff08;color:#ffd2e2;border:1px solid #ead1eb36}
+.required{font:11px system-ui;color:#f4bdd3;letter-spacing:.03em;float:right;margin:4px 0}
+.photoTitle{margin:16px 0 6px}#cameraHelp{font-size:12px;margin:7px 0 12px}
+#viewfinder{width:min(100%,33vh);aspect-ratio:4/5;background:#090715;position:relative;margin:auto;overflow:hidden;border-radius:22px}
+#live{width:100%;height:100%;object-fit:cover}
+#viewfinder:after{content:'';position:absolute;inset:10% 14%;border-radius:50%;border:1px solid #ffdeedab;box-shadow:0 0 0 130px #09041155}
+#viewfinder.ready:after{border:2px solid #8dedcf}
+.tune,#cropTools label{display:block;text-align:left;font-size:14px;margin:12px 0 0}
+#densityText{float:right;color:#ffb5d5}
+#styleBox input[type=range]{display:block;width:100%;margin:0;padding:0;accent-color:#ffbbd5;height:32px;cursor:pointer;appearance:auto}
+#cropTools{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+#cropTools label:last-child,#eyeTip{grid-column:1/-1}
+.ends{display:flex;justify-content:space-between;color:#c7b8d1;font-size:12px}
+#styleBox #tryMotion{background:#f1c0dc16;color:#ffd3e7;border:1px solid #fab1d44d;width:100%;margin:14px auto 2px}
+#guide{font-size:13px;margin:7px 0}#styleBox button:disabled{opacity:.58}
+#styleBox{padding:clamp(14px,4vw,24px);overscroll-behavior:contain}
+#styleBox .pair{margin:4px 0}#styleBox .pair button{margin:2px 0;min-height:42px}
+#align{margin-top:14px;overflow:hidden;border-radius:16px}
+#align #zones{cursor:crosshair}
+#cameraBox button,#styleBox button{touch-action:manipulation}
+@media(max-width:370px){#styleBox{padding:12px}.pair button{font-size:13px}}
 </style>
 <canvas></canvas><div id="curtain" aria-hidden="true"><svg viewBox="0 0 156 103"><path pathLength="1" d="M78 3 Q80 46 116 51 Q80 55 78 97 Q75 55 40 51 Q75 46 78 3Z"/><ellipse pathLength="1" cx="78" cy="52" rx="74" ry="16" transform="rotate(-23 78 52)"/><path pathLength="1" d="M39 13v16m-8-8h16M123 65v22m-11-11h22"/></svg><strong>Stardust</strong><small>by SR</small></div>
 <header><a href="https://github.com/Shivanshraj1" target="_blank" rel="noopener noreferrer" aria-label="Visit SR on GitHub" title="Shivansh Rajput on GitHub">SR<span>↗</span></a></header>
@@ -157,8 +178,10 @@ dialog button.secondary{border:0;background:none;color:#efc1dc}
 <button id="ambient" type="button" aria-label="Background music" aria-pressed="false" title="Play background music"><svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8"><path d="M9 17V6l11-2v11M9 10l11-2"/><g fill="currentColor"><ellipse cx="6" cy="18" rx="3" ry="2.2"/><ellipse cx="17" cy="16" rx="3" ry="2.2"/></g><path class="slash" d="M3 3L21 21"/></svg></button><main id="make" hidden><section id="intro"><div><small>✦　STARDUST　✦</small><h1>A universe <em id="typed">for them</em></h1></div><p id="tagline">Some people feel like home.</p></section>
 <section id="panel"><h2>A little moment <span>for them</span></h2>
 <form id="builder">
-<label>Your special one’s name<input id="name" required maxlength="30" placeholder="Their name" autocomplete="off"></label>
-<label class="upload"><img id="thumb" alt=""><span id="pick">＋　Pick that pic you keep coming back to</span><span class="note" style="margin:0">Keep their smile front and centre.</span><input type="file" id="file" accept="image/*"></label>
+<label>Your special one’s name <small class="required">Required</small><input id="name" required maxlength="30" placeholder="Their name" autocomplete="off"></label>
+<div class="photoTitle">Portrait <small class="required">Required</small></div><label class="upload"><img id="thumb" alt=""><span id="pick">＋　Choose a photo</span><span class="note" style="margin:0">Keep their smile front and centre.</span><input type="file" id="file" accept="image/jpeg,image/webp,image/png,image/avif,image/heic,image/heif"></label>
+<button type="button" id="cameraStart">Use camera &amp; scan face</button>
+<p class="note" id="cameraHelp" role="status">Camera is optional. Only the photo you choose is used.</p>
 <label class="exportChoice" id="fitRow" hidden><input type="checkbox" id="fitPhoto">Keep the whole photo in frame</label>
 <details id="tracks"><summary><b>Add your song <i>· Optional</i></b><span>Some people deserve their own soundtrack.</span></summary>
 <label>Pick an original instrumental
@@ -209,7 +232,7 @@ dialog button.secondary{border:0;background:none;color:#efc1dc}
    <path fill="url(#silk)" d="M113 66 Q59 50 43 57 Q74 78 113 66"/>
   </g></g>
  <rect id="knot" x="106" y="45" width="28" height="38" fill="url(#silk)" rx="10"/>
- <g id="thumb" opacity="0">
+ <g id="ribbonThumb" opacity="0">
   <path fill="url(#skin)" d="M87 19Q73 39 51 30L7 10Q-6 5 -4 -3Q0 -10 15 -5L44 6Q65 10 75 3"/>
   <path fill="#b44969" d="M0 -3Q3 -7 16 -3L21 1Q19 7 13 6Q0 3 0 -3"/>
   <path fill="none" stroke="#ffe0dd" stroke-width="1.4" d="M4 -2L14 0"/>
@@ -221,17 +244,32 @@ dialog button.secondary{border:0;background:none;color:#efc1dc}
 <button id="soundTap" hidden>♫ Tap for sound</button><div id="status" role="status"></div>
 <dialog id="missing" aria-labelledby="need">
 <h2 id="need">One little thing…</h2><p id="reminder"></p><button class="primary" id="addPhoto">Pick their picture</button><button class="secondary" id="later">Maybe later</button></dialog>
+<dialog id="cameraBox" aria-labelledby="cameraTitle">
+<h2 id="cameraTitle">Find your light</h2>
+<div id="viewfinder"><video id="live" autoplay muted playsinline></video></div>
+<p id="cameraState" role="status">Waiting for camera permission…</p>
+<button class="primary" id="capture" disabled>Use this photo</button>
+<div class="pair"><button id="flip">Switch camera</button><button id="cameraStop">Cancel</button></div>
+<p class="note">Face guidance runs on this device. No microphone or video recording.</p></dialog>
 <dialog id="styleBox" aria-labelledby="chooseStyle">
-<h2 id="chooseStyle">How should it feel?</h2>
+<h2 id="chooseStyle">Make it yours</h2>
+<div class="pair" aria-label="Portrait framing"><button id="whole" aria-pressed="true">Full face</button><button id="eyesOnly" aria-pressed="false">Eyes only</button></div>
 <div class="pair"><button id="colour" aria-pressed="true">Colour</button><button id="mono" aria-pressed="false">Black &amp; white</button></div>
 <div class="pair"><button id="still" aria-pressed="true">Simple 3D</button><button id="motion" aria-pressed="false">Animated</button></div>
 <div id="align"><img id="sample" alt="Your portrait crop" draggable="false"><canvas hidden id="motionSample" width="480" height="600" aria-label="Animated letter portrait preview"></canvas><canvas hidden id="zones" width="288" height="360" aria-label="Paint hair movement or select earrings"></canvas></div>
+<div id="cropTools" hidden><p class="note" id="eyeTip">Centre both eyes in the highlighted strip.</p>
+<label>Eye level<input type="range" id="eyeY" min="1" max="99"></label>
+<label>Left / right<input type="range" id="eyeX" min="1" max="99"></label>
+<label>Frame width<input type="range" id="eyeSize" min="28" max="100"></label></div>
+<label class="tune">Letter density <output id="densityText">Balanced</output><input type="range" id="density" min="0" max="4" step="1" value="2"></label>
+<div class="ends"><span>Larger letters</span><span>Finer detail</span></div>
+<button id="tryMotion" class="secondary">Preview transition</button><p id="guide" aria-live="polite"></p>
 <fieldset id="editor" hidden><legend>Portrait motion</legend>
 <div id="tools"><button id="hair">Hair</button><button id="erase">Erase</button><button id="jewel">Jhumka</button><button id="resetMotion">Clear</button></div>
 <label class="exportChoice"><input id="wind" type="checkbox">Hair breeze</label>
 <label class="exportChoice"><input id="blink" type="checkbox">Gentle blink</label>
-<p id="detectInfo" class="note"></p></fieldset>
-<button id="tryMotion" class="secondary">Preview movement</button><p id="guide" aria-live="polite"></p>
+<p id="detectInfo" class="note"></p><button class="secondary" id="retryScan" hidden>Retry face scan</button></fieldset>
+
 <label class="exportChoice"><input type="checkbox" id="sparkle" checked>Soft chimes for the opening</label>
 <label class="exportChoice"><input id="locked" type="checkbox">Require a secret code</label>
 <p class="note">Creating a link stores the encrypted portrait and settings. Leave the code off to unwrap automatically.</p>
@@ -239,4 +277,4 @@ dialog button.secondary{border:0;background:none;color:#efc1dc}
 <dialog id="sharing" aria-labelledby="shareHeading"><h2 id="shareHeading">Made for them</h2><p id="shareText"></p>
 <button class="primary" id="nativeShare">Share video</button><button id="caption">Copy message</button> <button id="localSave">Save video</button>
 <button class="secondary" id="dismiss">Close</button></dialog>
-<script src="export.js"></script><script src="motion.js"></script><script src="app.js"></script></html>
+<script src="export.js"></script><script src="motion.js"></script><script src="camera.js"></script><script src="app.js"></script></html>

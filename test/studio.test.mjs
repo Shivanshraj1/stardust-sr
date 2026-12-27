@@ -1,0 +1,81 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+const read=file=>readFileSync(file,'utf8')
+const script=read('public/app.js'),html=read('public/index.html'),camera=read('public/camera.js')
+const motion=Function(read('public/motion.js')+';return PortraitMotion')()
+const cropFns=script.slice(script.indexOf('function validDensity'),script.indexOf('async function prepare'))
+const {validDensity,normalCrop,eyeFrame}=Function('PortraitMotion',cropFns+';return {validDensity,normalCrop,eyeFrame}')(motion)
+test('every UI id is unique and camera controls are present',()=>{
+ const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1])
+ assert.equal(ids.length,new Set(ids).size)
+ for(const [,id] of camera.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(id))
+})
+test('all density presets and invalid settings',()=>{
+ for(let i=0;i<=4;i++)assert.equal(validDensity(i),i)
+ for(const i of [-1,1.2,5,null,'3',NaN])assert.equal(validDensity(i),2)
+})
+test('crop stays inside the source, including extreme and missing positions',()=>{
+ for(const x of [0,1,NaN,Infinity,.2])for(const width of [.5,1,0,3,undefined]){
+   const c=normalCrop({x,y:x,width})
+   assert.ok(c.x>=c.width/2&&c.x+c.width/2<=1)
+   assert.ok(c.y>=c.height/2&&c.y+c.height/2<=1)
+   assert.equal(c.height,c.width*.32)
+ }
+ assert.deepEqual(eyeFrame([]),normalCrop())
+})
+function setup(getUserMedia){
+ const dom={},$=id=>dom[id]??={open:false,showModal(){this.open=true},close(){this.open=false},style:{},classList:{remove(){},toggle(){}},play:async()=>{},videoWidth:600,videoHeight:800}
+ const events={},listen=(e,f)=>events[e]=f
+ const document={addEventListener:listen,createElement:()=>({getContext:()=>({translate(){},scale(){},drawImage(){}})})}
+ const init=Function('navigator','document','addEventListener',camera+';return portraitCamera')({mediaDevices:{getUserMedia}},document,listen)
+ let chosen
+ init($,async()=>({ready:true}),image=>chosen=image)
+ $('cameraStart').onclick()
+ return {$,events,chosen:()=>chosen}
+}
+const tick=()=>new Promise(r=>setImmediate(r))
+test('camera denied gives a photo fallback and cannot capture',async()=>{
+ const {$}=setup(async()=>{throw Object.assign(Error(),{name:'NotAllowedError'})})
+ await tick()
+ assert.match($('cameraHelp').textContent,/choose a photo/)
+ assert.ok($('capture').disabled)
+})
+test('no audio requested, tracks stop on capture, cancel or page exit',async()=>{
+ for(const action of ['capture','cameraStop','pagehide']){
+   let stopped=false
+   const track={stop(){stopped=true}}
+   const {$,events,chosen}=setup(async opts=>{
+     assert.equal(opts.audio,false)
+     return {getTracks:()=>[track],getVideoTracks:()=>[track]}
+   })
+   await tick()
+   assert.equal($('capture').disabled,false)
+   if(action==='pagehide')events.pagehide()
+   else $(action).onclick()
+   assert.equal(stopped,true)
+   assert.equal($('live').srcObject,null)
+   assert.equal(!!chosen(),action==='capture')
+ }
+})
+test('cancelling before permission resolves cannot leave a camera active',async()=>{
+ let finish,stopped=false
+ const {$}=setup(()=>new Promise(r=>finish=r))
+ $('cameraStop').onclick()
+ finish({getTracks:()=>[{stop(){stopped=true}}]})
+ await tick()
+ assert.equal(stopped,true)
+})
+test('gift settings are bounded and incompatible media rejected',()=>{
+ const restore=Function('PortraitMotion',cropFns+';let person,photo,style={};const tracks=[];'+script.slice(script.indexOf('function restore'),script.indexOf('async function reveal'))+';return restore')(motion)
+ for(const src of ['data:text/html,hi','data:image/jpeg;base64,1234',null]){
+   assert.throws(()=>restore(new TextEncoder().encode(JSON.stringify(['Friend',src,{}]))))
+ }
+})
+test('browser policy restricts cameras, scripts and embedding',()=>{
+ const headers=Object.fromEntries(JSON.parse(read('vercel.json')).headers[0].headers.map(h=>[h.key,h.value]))
+ assert.match(headers['Permissions-Policy'],/camera=\(self\), microphone=\(\)/)
+ assert.match(headers['Content-Security-Policy'],/frame-ancestors 'none'/)
+ assert.doesNotMatch(headers['Content-Security-Policy'].split(';')[1],/ 'unsafe-inline'| 'unsafe-eval'/)
+ assert.doesNotMatch(script+camera,/\.innerHTML\s*=|document\.write\(/)
+})

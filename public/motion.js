@@ -33,16 +33,29 @@ const PortraitMotion=(()=>{
    const files=await vision.FilesetResolver.forVisionTasks(base+'/wasm')
    return {vision,files}
  }
+ async function landmarks(im){
+   const {vision,files}=await(runtime??=load().catch(error=>{runtime=null;throw error}))
+   face??=vision.FaceLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:models+'face_landmarker/face_landmarker/float16/1/face_landmarker.task'},runningMode:'IMAGE',numFaces:3,minFaceDetectionConfidence:.65,minFacePresenceConfidence:.7}).catch(error=>{face=null;throw error})
+   return (await face).detect(im).faceLandmarks
+ }
+ async function scan(im){
+   const faces=await landmarks(im)
+   if(faces.length!==1)return {ready:false,tip:faces.length?'Keep just one face in the oval.':'Move into the light and face the camera.'}
+   const p=faces[0],size=p[152].y-p[10].y
+   if(size<.36)return {ready:false,tip:'Move a little closer.'}
+   if(size>.82)return {ready:false,tip:'Move a little farther back.'}
+   if(Math.abs(p[1].x-.5)>.13||Math.abs(p[1].y-.5)>.17)return {ready:false,tip:'Centre your face in the oval.'}
+   return {ready:!!contours(p).length,tip:'Look straight ahead with both eyes open.'}
+ }
  async function detect(im){
-   const {vision,files}=await(runtime??=load())
-   face??=vision.FaceLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:models+'face_landmarker/face_landmarker/float16/1/face_landmarker.task'},runningMode:'IMAGE',numFaces:3,minFaceDetectionConfidence:.65,minFacePresenceConfidence:.7})
-   const found=(await face).detect(im).faceLandmarks
+   const found=await landmarks(im)
+   const {vision,files}=await runtime
    const result={eyes:[],mask:'',single:found.length===1}
    if(!result.single)return result
    const p=found[0]
    result.eyes=contours(p)
    try{
-     hair??=vision.ImageSegmenter.createFromOptions(files,{baseOptions:{modelAssetPath:models+'image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite'},runningMode:'IMAGE',outputConfidenceMasks:true,outputCategoryMask:false})
+     hair??=vision.ImageSegmenter.createFromOptions(files,{baseOptions:{modelAssetPath:models+'image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite'},runningMode:'IMAGE',outputConfidenceMasks:true,outputCategoryMask:false}).catch(error=>{hair=null;throw error})
      const seg=(await hair).segment(im)
      try{
        const m=seg.confidenceMasks[1],prob=m.getAsFloat32Array()
@@ -116,11 +129,15 @@ const PortraitMotion=(()=>{
        sample(x,y,x-dx,y,1)
      }
      if(blink>0)for(const [x,top,bottom] of columns){
-       const height=bottom-top,edge=top+height*blink
-       for(let y=Math.max(0,Math.floor(top));y<=Math.min(h-1,Math.ceil(edge));y++){
-         const coverage=clamp(edge-y+1)*clamp(blink*5)
-         const skin=top-1-(1-clamp((y-top)/height))*height*.26
-         const lash=1-.52*Math.exp(-((y-edge)**2)/1.5)
+       const height=bottom-top
+       const edge=top+height*.86*blink
+       const lower=bottom-height*.14*blink
+       for(let y=Math.max(0,Math.floor(top));y<=Math.min(h-1,Math.ceil(bottom));y++){
+         const upperWeight=clamp(edge-y+.85),lowerWeight=clamp(y-lower+.65)
+         const coverage=Math.max(upperWeight,lowerWeight)*clamp(blink*6)
+         if(!coverage)continue
+         const skin=lowerWeight>upperWeight?bottom+1.2:top-1.35-(1-clamp((y-top)/height))*height*.33
+         const lash=1-.58*Math.exp(-((y-edge)**2)/Math.max(.85,height*.13))
          const j=4*(y*w+x)
          sample(x,y,x,skin,lash)
          for(let k=0;k<3;k++)out[j+k]=source[j+k]*(1-coverage)+out[j+k]*coverage
@@ -129,5 +146,5 @@ const PortraitMotion=(()=>{
      return out
    }
  }
- return {make,detect,field,valid}
+ return {make,detect,scan,field,valid}
 })()
